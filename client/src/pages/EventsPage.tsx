@@ -1,14 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, Filter, RotateCcw } from 'lucide-react';
 import type { EventItem, Registration } from '../types';
 import { eventService } from '../services/api';
 import { EventCard } from '../components/EventCard';
 import { BookingModal } from '../components/BookingModal';
 import { TicketModal } from '../components/TicketModal';
+import { useAuth } from '../context/AuthContext';
 
 export const EventsPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
   const [events, setEvents] = useState<EventItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -195,7 +198,7 @@ export const EventsPage: React.FC = () => {
             <EventCard
               key={event.id}
               event={event}
-              onQuickBook={(evt) => setSelectedEventForBooking(evt)}
+              onQuickBook={user?.role === 'organizer' && event.organizerId === user.id ? undefined : (evt) => user ? setSelectedEventForBooking(evt) : navigate(`/login?next=${encodeURIComponent(`/events/${evt.id}`)}`)}
             />
           ))}
         </div>

@@ -7,6 +7,7 @@ export interface User {
   role: UserRole;
   avatar?: string;
   organization?: string;
+  emailVerified?: boolean;
 }
 
 export type EventCategory =
@@ -34,6 +35,14 @@ export interface ScheduleItem {
   description: string;
 }
 
+export interface EventAttachment {
+  name: string;
+  url: string;
+  key: string;
+  size: number;
+  mimeType: string;
+}
+
 export interface EventItem {
   id: string;
   title: string;
@@ -59,6 +68,7 @@ export interface EventItem {
   tags: string[];
   speakers?: Speaker[];
   schedule?: ScheduleItem[];
+  attachments?: EventAttachment[];
   createdAt: string;
 }
 
@@ -78,6 +88,7 @@ export interface Registration {
   totalAmount: number;
   currency: string;
   status: 'confirmed' | 'cancelled';
+  paymentStatus?: 'not_required' | 'pending' | 'paid' | 'failed' | 'refunded';
   isCheckedIn: boolean;
   registeredAt: string;
   notes?: string;
@@ -88,4 +99,15 @@ export interface DashboardStats {
   activeEvents: number;
   totalRegistrations: number;
   totalRevenue: number;
+}
+
+export interface NotificationItem {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  entityType?: string;
+  entityId?: string;
+  readAt?: string | null;
+  createdAt: string;
 }

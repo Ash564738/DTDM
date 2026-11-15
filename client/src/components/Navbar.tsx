@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Calendar,
@@ -11,12 +11,12 @@ import {
   UserCheck,
   Menu,
   X,
-  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { NotificationCenter } from './NotificationCenter';
 
 export const Navbar: React.FC = () => {
-  const { user, isAuthenticated, logout, switchDemoRole } = useAuth();
+  const { user, isAuthenticated, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -56,7 +56,7 @@ export const Navbar: React.FC = () => {
               Explore Events
             </Link>
 
-            {isAuthenticated && user?.role === 'attendee' && (
+            {isAuthenticated && (
               <Link
                 to="/my-tickets"
                 className={`px-3.5 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
@@ -67,6 +67,15 @@ export const Navbar: React.FC = () => {
               >
                 <Ticket className="w-4 h-4" />
                 My Tickets
+              </Link>
+            )}
+            {isAuthenticated && (
+              <Link
+                to="/profile"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-md"
+              >
+                Profile settings
               </Link>
             )}
 
@@ -94,47 +103,14 @@ export const Navbar: React.FC = () => {
             )}
           </nav>
 
-          {/* Demo Role Switcher & Auth Section */}
+          {/* Account actions */}
           <div className="hidden md:flex items-center gap-3">
-            {/* Quick Demo Switcher Pill */}
-            <div className="flex items-center bg-slate-100 p-1 rounded-full border border-slate-200">
-              <span className="text-xs font-medium text-slate-500 pl-2 pr-1 flex items-center gap-1">
-                <Sparkles className="w-3 h-3 text-amber-500" />
-                Demo:
-              </span>
-              <button
-                onClick={() => switchDemoRole('attendee')}
-                className={`px-2.5 py-1 text-xs font-medium rounded-full transition-all ${
-                  user?.role === 'attendee'
-                    ? 'bg-white text-indigo-700 shadow-sm font-semibold'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-                title="Switch to Attendee view to book tickets"
-              >
-                Attendee
-              </button>
-              <button
-                onClick={() => switchDemoRole('organizer')}
-                className={`px-2.5 py-1 text-xs font-medium rounded-full transition-all ${
-                  user?.role === 'organizer'
-                    ? 'bg-white text-indigo-700 shadow-sm font-semibold'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-                title="Switch to Organizer view to manage & create events"
-              >
-                Organizer
-              </button>
-            </div>
-
+            <NotificationCenter />
             {isAuthenticated && user ? (
               <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200">
-                <img
-                  src={user.avatar}
-                  alt={user.name}
-                  className="w-8 h-8 rounded-full border border-indigo-200 object-cover"
-                />
+                {user.avatar ? <img src={user.avatar} alt={user.name} className="w-8 h-8 rounded-full border border-indigo-200 object-cover" /> : <div aria-label={user.name} className="w-8 h-8 rounded-full border border-indigo-200 bg-indigo-50 text-indigo-700 flex items-center justify-center text-xs font-bold">{user.name.split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase()}</div>}
                 <div className="text-left text-xs">
-                  <div className="font-semibold text-slate-800 leading-tight">{user.name}</div>
+                  <Link to="/profile" className="font-semibold text-slate-800 leading-tight hover:text-indigo-600">{user.name}</Link>
                   <div className="text-slate-500 capitalize text-[11px] flex items-center gap-1">
                     <UserCheck className="w-3 h-3 text-emerald-600 inline" />
                     {user.role}
@@ -177,28 +153,7 @@ export const Navbar: React.FC = () => {
       {/* Mobile menu dropdown */}
       {mobileMenuOpen && (
         <div className="md:hidden border-b border-slate-200 bg-white px-4 pt-2 pb-6 space-y-3">
-          <div className="p-2 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-600">Switch Demo Perspective:</span>
-            <div className="flex gap-1">
-              <button
-                onClick={() => switchDemoRole('attendee')}
-                className={`px-3 py-1 text-xs rounded-md ${
-                  user?.role === 'attendee' ? 'bg-indigo-600 text-white font-semibold' : 'bg-white text-slate-700'
-                }`}
-              >
-                Attendee
-              </button>
-              <button
-                onClick={() => switchDemoRole('organizer')}
-                className={`px-3 py-1 text-xs rounded-md ${
-                  user?.role === 'organizer' ? 'bg-indigo-600 text-white font-semibold' : 'bg-white text-slate-700'
-                }`}
-              >
-                Organizer
-              </button>
-            </div>
-          </div>
-
+          <div className="flex justify-end"><NotificationCenter /></div>
           <div className="flex flex-col space-y-1">
             <Link
               to="/events"
@@ -207,7 +162,7 @@ export const Navbar: React.FC = () => {
             >
               Explore Events
             </Link>
-            {user?.role === 'attendee' && (
+            {isAuthenticated && (
               <Link
                 to="/my-tickets"
                 onClick={() => setMobileMenuOpen(false)}

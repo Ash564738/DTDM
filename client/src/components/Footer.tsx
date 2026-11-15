@@ -18,8 +18,7 @@ export const Footer: React.FC = () => {
               </span>
             </div>
             <p className="text-slate-400 max-w-md text-xs leading-relaxed">
-              A modern, production-ready Event Management System frontend engineered with React 19, TypeScript, and
-              Tailwind CSS. Built for seamless containerization with Docker and high-availability deployment on Render.
+              Event discovery, ticket reservations, and organizer tools backed by an Express API and PostgreSQL. Deployable as Docker services or a static client with a hosted API.
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 text-cyan-400 border border-slate-700">

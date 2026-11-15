@@ -1,7 +1,8 @@
-import React from 'react';
-import { X, Calendar, MapPin, Printer, CheckCircle2, QrCode } from 'lucide-react';
+﻿import React, { useEffect, useState } from 'react';
+import { X, Calendar, MapPin, Printer, CheckCircle2 } from 'lucide-react';
 import type { Registration } from '../types';
 import { formatDate, formatPrice } from '../utils/formatters';
+import { eventService } from '../services/api';
 
 interface TicketModalProps {
   registration: Registration | null;
@@ -10,6 +11,9 @@ interface TicketModalProps {
 }
 
 export const TicketModal: React.FC<TicketModalProps> = ({ registration, isOpen, onClose }) => {
+  const [qr, setQr] = useState('');
+  const [qrError, setQrError] = useState('');
+  useEffect(() => { if (!isOpen || !registration) return; setQr(''); setQrError(''); eventService.getTicketQr(registration.id).then(setQr).catch(() => setQrError('QR unavailable. Refresh and try again.')); }, [isOpen, registration?.id]);
   if (!isOpen || !registration) return null;
 
   const handlePrint = () => {
@@ -83,7 +87,7 @@ export const TicketModal: React.FC<TicketModalProps> = ({ registration, isOpen, 
                   <strong className="text-slate-800">{registration.ticketCount} Ticket(s)</strong>
                 </div>
                 <div>
-                  <span className="text-slate-400 text-[11px] block">Amount Paid</span>
+                  <span className="text-slate-400 text-[11px] block">Order Total</span>
                   <strong className="text-indigo-600">
                     {formatPrice(registration.totalAmount, registration.currency)}
                   </strong>
@@ -101,12 +105,10 @@ export const TicketModal: React.FC<TicketModalProps> = ({ registration, isOpen, 
               </div>
             </div>
 
-            {/* Right side: Mock QR Code & Ticket Code */}
+            {/* Right side: verified ticket QR */}
             <div className="w-full md:w-56 p-6 flex flex-col items-center justify-center bg-white/70 text-center">
               <div className="p-3 bg-white rounded-2xl border border-slate-200 shadow-inner mb-3">
-                <div className="w-28 h-28 bg-slate-900 rounded-lg p-2 flex flex-col items-center justify-center text-white">
-                  <QrCode className="w-20 h-20 text-white" />
-                </div>
+                {qr ? <img src={qr} alt={`QR code for ticket ${registration.ticketCode}`} className="w-28 h-28" /> : <div className="w-28 h-28 flex items-center justify-center text-slate-400">{qrError || 'Loading QR...'}</div>}
               </div>
               <span className="text-[10px] font-mono tracking-widest text-slate-500 font-semibold uppercase">
                 {registration.ticketCode}

@@ -23,6 +23,9 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
+# User uploads and generated local seed banners
+server/uploads/
+
 # OS and Editor files
 .DS_Store
 Thumbs.db

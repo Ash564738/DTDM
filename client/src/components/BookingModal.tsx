@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, Calendar, MapPin, AlertCircle, Loader2, Sparkles } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import confetti from 'canvas-confetti';
 import type { EventItem, Registration } from '../types';
-import { eventService } from '../services/api';
+import { eventService, getApiErrorMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { formatDate, formatPrice } from '../utils/formatters';
 
@@ -15,13 +16,16 @@ interface BookingModalProps {
 
 export const BookingModal: React.FC<BookingModalProps> = ({ event, isOpen, onClose, onSuccess }) => {
   const { user } = useAuth();
+  const navigate=useNavigate();
   const [ticketCount, setTicketCount] = useState(1);
   const [attendeeName, setAttendeeName] = useState(user?.name || '');
   const [attendeeEmail, setAttendeeEmail] = useState(user?.email || '');
-  const [attendeePhone, setAttendeePhone] = useState('+84 901 234 567');
+  const [attendeePhone, setAttendeePhone] = useState('');
   const [notes, setNotes] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(()=>{if(user){setAttendeeName(user.name);setAttendeeEmail(user.email);}},[user]);
 
   if (!isOpen || !event) return null;
 
@@ -30,19 +34,24 @@ export const BookingModal: React.FC<BookingModalProps> = ({ event, isOpen, onClo
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(!user){onClose();navigate(`/login?next=${encodeURIComponent(window.location.pathname)}`);return;}
     setError(null);
     setIsLoading(true);
 
     try {
       const registration = await eventService.registerForEvent({
         eventId: event.id,
-        userId: user?.id || 'guest-attendee',
         attendeeName,
         attendeeEmail,
         attendeePhone,
         ticketCount,
         notes,
       });
+
+      if ('checkoutUrl' in registration) {
+        window.location.assign(registration.checkoutUrl);
+        return;
+      }
 
       // Celebration Confetti
       try {
@@ -57,11 +66,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({ event, isOpen, onClo
 
       onSuccess(registration);
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('Failed to book tickets. Please try again.');
-      }
+      setError(getApiErrorMessage(err, 'Failed to book tickets. Please try again.'));
     } finally {
       setIsLoading(false);
     }

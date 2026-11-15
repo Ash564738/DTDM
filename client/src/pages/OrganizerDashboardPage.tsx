@@ -8,7 +8,7 @@ import {
   PlusCircle,
   Edit,
   Trash2,
-  RotateCcw,
+  XCircle,
 } from 'lucide-react';
 import type { DashboardStats, EventItem } from '../types';
 import { eventService } from '../services/api';
@@ -26,7 +26,7 @@ export const OrganizerDashboardPage: React.FC = () => {
     setLoading(true);
     const [statsData, eventsData] = await Promise.all([
       eventService.getDashboardStats(user.id),
-      eventService.getEvents(),
+      eventService.getEvents({ mine: true }),
     ]);
     setStats(statsData);
     setEvents(eventsData);
@@ -37,9 +37,16 @@ export const OrganizerDashboardPage: React.FC = () => {
     loadData();
   }, [user]);
 
-  const handleDelete = async (eventId: string, title: string) => {
-    if (window.confirm(`Are you sure you want to delete event "${title}"?`)) {
-      await eventService.deleteEvent(eventId);
+  const handleCancel = async (event: EventItem) => {
+    if (window.confirm(`Cancel event "${event.title}"? Existing bookings will be cancelled and attendees will be notified.`)) {
+      await eventService.cancelEvent(event.id);
+      loadData();
+    }
+  };
+
+  const handleDelete = async (event: EventItem) => {
+    if (window.confirm(`Permanently delete event "${event.title}"? This cannot be undone.`)) {
+      await eventService.deleteEvent(event.id);
       loadData();
     }
   };
@@ -48,13 +55,6 @@ export const OrganizerDashboardPage: React.FC = () => {
     const newStatus = event.status === 'published' ? 'draft' : 'published';
     await eventService.updateEvent(event.id, { status: newStatus });
     loadData();
-  };
-
-  const handleResetDemo = () => {
-    if (window.confirm('Reset all demo events and registrations back to defaults?')) {
-      eventService.resetData();
-      loadData();
-    }
   };
 
   return (
@@ -72,14 +72,6 @@ export const OrganizerDashboardPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <button
-            onClick={handleResetDemo}
-            className="px-3.5 py-2 text-xs font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors flex items-center gap-1.5 shadow-sm"
-            title="Reset sample events and tickets"
-          >
-            <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
-            Reset Demo Data
-          </button>
           <Link
             to="/organizer/events/new"
             className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 shadow-md shadow-indigo-200"
@@ -127,11 +119,11 @@ export const OrganizerDashboardPage: React.FC = () => {
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
-            <span className="text-xs text-slate-400 font-medium">Gross Revenue</span>
+            <span className="text-xs text-slate-400 font-medium">Booking Value</span>
             <div className="text-2xl font-extrabold text-emerald-600 mt-1">
               {formatPrice(stats?.totalRevenue ?? 0)}
             </div>
-            <span className="text-[11px] text-emerald-500 font-medium mt-1 inline-block">Ticketing receipts</span>
+            <span className="text-[11px] text-emerald-500 font-medium mt-1 inline-block">Confirmed ticket orders</span>
           </div>
           <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
             <DollarSign className="w-6 h-6" />
@@ -224,13 +216,14 @@ export const OrganizerDashboardPage: React.FC = () => {
 
                       <td className="py-4 px-4 whitespace-nowrap">
                         <button
-                          onClick={() => handleToggleStatus(evt)}
+                          onClick={() => void handleToggleStatus(evt)}
+                          disabled={evt.status === 'cancelled' || evt.status === 'completed'}
                           className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider transition-colors ${
                             evt.status === 'published'
                               ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
                               : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
                           }`}
-                          title="Click to toggle status"
+                          title={evt.status === 'cancelled' || evt.status === 'completed' ? 'This event can no longer be published again' : 'Click to toggle status'}
                         >
                           {evt.status}
                         </button>
@@ -245,20 +238,29 @@ export const OrganizerDashboardPage: React.FC = () => {
                           >
                             <Users className="w-4 h-4" />
                           </Link>
-                          <Link
+                          {evt.status !== 'cancelled' && <Link
                             to={`/organizer/events/${evt.id}/edit`}
                             className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
                             title="Edit Event"
                           >
                             <Edit className="w-4 h-4" />
-                          </Link>
-                          <button
-                            onClick={() => handleDelete(evt.id, evt.title)}
+                          </Link>}
+                          {evt.status !== 'cancelled' && evt.status !== 'completed' && <button
+                            onClick={() => void handleCancel(evt)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition-colors"
+                            title="Cancel event"
+                            aria-label="Cancel event"
+                          >
+                            <XCircle className="w-4 h-4" />
+                          </button>}
+                          {evt.availableSeats === evt.totalSeats && <button
+                            onClick={() => void handleDelete(evt)}
                             className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                            title="Delete Event"
+                            title="Permanently delete event"
+                            aria-label="Permanently delete event"
                           >
                             <Trash2 className="w-4 h-4" />
-                          </button>
+                          </button>}
                         </div>
                       </td>
                     </tr>

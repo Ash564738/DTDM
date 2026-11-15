@@ -1,136 +1,166 @@
-# 🎟️ EventFlow - Cloud Event Management System (Frontend)
+﻿# EventFlow — Event Management System
 
-Ứng dụng web Quản lý Sự kiện hiện đại được xây dựng bằng **React 19**, **TypeScript**, **Tailwind CSS**, và **Vite**. Dự án được cấu hình sẵn sàng đóng gói **Docker** và triển khai lên nền tảng đám mây **Render**, thuộc đề tài môn học: *"Develop a NodeJS and PostgreSQL, Docker, Render application"*.
+A full stack event platform. React/Vite client, Express API, and PostgreSQL persistence. Local development can optionally load clearly labeled seed accounts and events; seed data is disabled in production.
 
-![EventFlow Architecture](https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1200&auto=format&fit=crop&q=80)
+## Features
 
----
+- Email/password registration and sign-in, bcrypt password hashing, JWT sessions, attendee/organizer role checks.
+- Public event discovery, category/search filtering, event details, organizer-owned event creation/editing/publishing/cancellation.
+- Transactional ticket reservations with capacity locking, attendee ticket list, cancellation and seat restoration.
+- Any signed-in account can book a published event hosted by someone else; organizers cannot book their own event. Organizer accounts can still book other organizers' events.
+- Unique ticket codes and server-generated QR images, organizer attendee list, check-in, CSV export and revenue/attendance dashboard.
+- PostgreSQL-backed persistence, Docker Compose for local use, containerized API suitable for Render or another cloud platform.
+- Persistent in-app notifications for ticket confirmation, new bookings, and cancellations; users can mark one or all as read. SMTP delivers password-reset and transactional booking emails when configured.
+- Authenticated event banner uploads with file type verification and an 8 MB limit. Shared team/cloud uploads can use Supabase Storage's S3-compatible endpoint, AWS S3, or R2.
+- Event materials can include public PDF, DOCX, PPTX, XLSX, and ZIP attachments (20 MB each), stored in the same object storage.
 
-## 🚀 Các Tính Năng Chính
+The main project contains 8 functional areas (excluding sign-in and registration): event management, event discovery, ticket booking/cancellation, QR tickets, attendee management/export, check-in, organizer reporting, and notifications. Paid event registration is supported through Stripe Checkout when the server-side Stripe secrets are configured. The API never marks an unpaid paid booking as confirmed revenue.
 
-### 1. Phân quyền Người Tham Gia (Attendee)
-- **Khám phá sự kiện**: Tìm kiếm sự kiện theo từ khóa, lọc theo danh mục (Technology, Music, Workshops, Business, v.v.), hình thức (Trực tiếp tại địa điểm hoặc Online Stream), và mức giá (Miễn phí / Có phí).
-- **Xem chi tiết sự kiện**: Banner nổi bật, lịch trình (agenda) chi tiết, thông tin diễn giả (speakers), địa chỉ và chỉ dẫn.
-- **Đặt vé trực tuyến (Booking)**: Chọn số lượng vé, điền thông tin người tham gia, tính toán tổng tiền và hiệu ứng ăn mừng pháo hoa (Confetti) khi đặt vé thành công.
-- **Quản lý vé điện tử (My Tickets)**: Danh sách vé đã đặt, xem chi tiết **E-Ticket kèm mã QR Code mô phỏng** để check-in tại quầy, hỗ trợ in / tải vé trực tiếp (`Print Ticket`), tính năng hủy vé (trả lại chỗ trống cho sự kiện).
+## Team development with Supabase
 
-### 2. Phân quyền Ban Tổ Chức (Organizer)
-- **Dashboard quản trị thông minh**: Thống kê số lượng sự kiện, số lượng vé đã bán ra, tỷ lệ chỗ trống và tổng doanh thu bán vé.
-- **Quản lý sự kiện (CRUD)**:
-  - Tạo mới sự kiện (`Host Event`) với form nhiều bước: thông tin chung, chọn banner mẫu nhanh, thiết lập giá vé, giới hạn chỗ ngồi, định dạng trực tiếp/online.
-  - Chỉnh sửa thông tin sự kiện.
-  - Bật/tắt trạng thái Published/Draft.
-  - Xóa sự kiện.
-- **Quản lý người tham gia (Attendee Management)**:
-  - Xem danh sách người đã đăng ký theo từng sự kiện.
-  - Tìm kiếm người tham gia theo tên, email, hoặc mã vé.
-  - **Điểm danh check-in trực tiếp**: Nút check-in chuyển đổi trạng thái tức thì.
-  - **Xuất dữ liệu ra file CSV (`Export to CSV`)** tải trực tiếp về máy tính.
+Requirements: Node.js 20+, npm, and the team's Supabase project. The project uses Supabase PostgreSQL as the shared database; there is no local PostgreSQL container in the default setup.
 
-### 3. Trải nghiệm Demo & Chấm Điểm Tiện Lợi (Demo Switcher)
-- **Quick Demo Role Switcher**: Nút chuyển đổi nhanh vai trò `Attendee` (Sarah Parker) ⇋ `Organizer` (Alex Johnson) ngay trên thanh Navbar mà không cần phải đăng xuất/đăng ký tài khoản mới.
-- **Offline / Mock Storage Engine**: Tự động lưu trữ dữ liệu vào `localStorage`, cho phép chạy thử nghiệm độc lập và thuyết trình trơn tru ngay cả khi Backend chưa triển khai xong. Nút "Reset Demo Data" giúp khôi phục dữ liệu ban đầu chỉ với 1 click.
+Copy `server/.env.example` to `server/.env`. In the Supabase dashboard, open **Connect → Session pooler** and copy the complete URI into `DATABASE_URL` without composing the hostname or username by hand. Set `DATABASE_SSL=true` and replace `JWT_SECRET` with a random value of at least 32 characters. In **Storage**, create the public `eventflow-uploads` bucket, enable the S3 protocol, and fill in the endpoint, region, and server-only S3 credentials from **Storage → Configuration → S3**. Keep `.env` private and share secrets only through a secure channel. On first API startup, the versioned migration creates the API-compatible schema while preserving existing records.
 
----
+From terminal 1, run:
 
-## 🛠️ Công Nghệ Sử Dụng
-
-- **Frontend Core**: React 19, TypeScript, Vite
-- **Styling**: Tailwind CSS v4, Lucide React (Bộ icon hiện đại)
-- **Routing**: React Router DOM v7
-- **API Client**: Axios (Hỗ trợ JWT Token Interceptors và Mock Data Fallback)
-- **Containerization**: Docker (Multi-stage build với Node 22 & Nginx Alpine)
-- **Cloud Deployment**: Render Cloud (Docker Web Service & Static Site)
-
----
-
-## 📂 Cấu Trúc Thư Mục
-
-```
-Event_Management_System/
-├── .dockerignore                 # Danh sách file loại trừ khi build Docker
-├── .env.example                  # File mẫu biến môi trường
-├── Dockerfile                    # Docker multi-stage build cho React & Nginx
-├── docker-compose.yml            # File chạy container cục bộ
-├── nginx.conf                    # Nginx config cho SPA routing fallback
-├── nginx.conf.template           # Template Nginx tự động thích ứng với biến $PORT trên Render
-├── package.json                  # Dependencies và scripts
-├── DEPLOY_RENDER_GUIDE.md        # Hướng dẫn chi tiết từng bước deploy Render
-│
-└── src/
-    ├── App.tsx                   # Khởi tạo Router và Layout
-    ├── main.tsx                  # Điểm bắt đầu ứng dụng React
-    ├── index.css                 # Import Tailwind CSS
-    │
-    ├── components/               # Các UI components tái sử dụng
-    │   ├── Navbar.tsx            # Thanh điều hướng và nút chuyển Demo Role
-    │   ├── Footer.tsx            # Thông tin chân trang và đề tài môn học
-    │   ├── EventCard.tsx         # Thẻ hiển thị sự kiện với thanh tiến độ chỗ
-    │   ├── BookingModal.tsx      # Modal đặt vé kèm hiệu ứng confetti
-    │   └── TicketModal.tsx       # Modal vé điện tử kèm mã QR và tính năng Print
-    │
-    ├── context/
-    │   └── AuthContext.tsx       # Quản lý phiên đăng nhập và phân quyền (RBAC)
-    │
-    ├── pages/                    # Các trang màn hình chính
-    │   ├── HomePage.tsx          # Trang chủ với Hero, danh mục, sự kiện nổi bật
-    │   ├── EventsPage.tsx        # Trang khám phá và bộ lọc sự kiện nâng cao
-    │   ├── EventDetailPage.tsx   # Trang chi tiết sự kiện và widget đăng ký
-    │   ├── MyTicketsPage.tsx     # Trang xem vé đã đặt và QR code
-    │   ├── OrganizerDashboardPage.tsx # Dashboard quản lý và thống kê doanh thu
-    │   ├── CreateEditEventPage.tsx    # Form tạo / cập nhật sự kiện
-    │   ├── EventAttendeesPage.tsx    # Trang danh sách người tham gia & check-in
-    │   ├── LoginPage.tsx         # Trang đăng nhập kèm nút tài khoản mẫu
-    │   ├── RegisterPage.tsx      # Trang đăng ký
-    │   └── NotFoundPage.tsx      # Trang 404
-    │
-    ├── services/                 # Tầng tương tác dữ liệu & API
-    │   ├── api.ts                # Axios client và Fallback Mock Storage
-    │   └── mockData.ts           # Dữ liệu sự kiện & vé mẫu chất lượng cao
-    │
-    ├── types/
-    │   └── index.ts              # Định nghĩa Typescript Interfaces
-    │
-    └── utils/
-        └── formatters.ts         # Hàm format ngày giờ, tiền tệ, màu danh mục
-```
-
----
-
-## ⚡ Hướng Dẫn Cài Đặt & Chạy Cục Bộ (Local)
-
-### 1. Chạy với Node.js trực tiếp:
-```bash
-# 1. Cài đặt các thư viện
-npm install
-
-# 2. Khởi chạy server phát triển
+```powershell
+cd server
+npm install # first run only
+npm run db:check
 npm run dev
-
-# Ứng dụng sẽ chạy tại: http://localhost:3000
 ```
 
-### 2. Chạy với Docker:
-```bash
-# Build và khởi chạy bằng Docker Compose
-docker compose up -d --build
+After the API has started and applied its schema, seed the shared team database when sample accounts/events are needed:
 
-# Mở trình duyệt: http://localhost:3000
+```powershell
+cd server
+npm run db:seed -- --confirm-seed
 ```
 
----
+This idempotently creates 1 organizer, 2 attendees, 5 upcoming events, 3 sample registrations, and attendee notifications. It generates five distinct SVG banner artworks stored directly with the seeded event records, so banners show for all teammates without local upload files, public image links, or Storage credentials. The five seeded events all belong to `EventFlow Sample Organizer` (`seed-organizer@eventflow.local`). The attendee and guest accounts own their tickets; registrations are never attached to an unrelated organizer. Credentials for all three are `ChangeMe123!`:
 
-## 🌐 Triển Khai Lên Render Cloud
+| Account | Email | Role | Password |
+| --- | --- | --- | --- |
+| Sample organizer | `seed-organizer@eventflow.local` | Organizer, owns the five sample events | `ChangeMe123!` |
+| Sample attendee | `seed-attendee@eventflow.local` | Attendee, owns two sample tickets | `ChangeMe123!` |
+| Sample guest | `seed-guest@eventflow.local` | Attendee, owns one sample ticket | `ChangeMe123!` |
 
-Xem hướng dẫn chi tiết từng bước bằng tiếng Việt tại file:  
-👉 [**DEPLOY_RENDER_GUIDE.md**](./DEPLOY_RENDER_GUIDE.md)
+Seed accounts are shared with everyone connected to this development project. Keep them out of production. The seed command requires `NODE_ENV=development` and the explicit `--confirm-seed` flag; do not run it against production.
 
----
+In terminal 2, start the client:
 
-## 👥 Tài Khoản Demo Để Chấm Điểm / Thuyết Trình
-- **Khách tham gia (Attendee)**:
-  - Email: `sarah.parker@example.com`
-  - Quyền hạn: Xem sự kiện, đặt vé, xem vé điện tử mã QR, hủy vé.
-- **Ban tổ chức (Organizer)**:
-  - Email: `alex.organizer@techhub.io`
-  - Quyền hạn: Quản lý dashboard, tạo/sửa/xóa sự kiện, điểm danh check-in người tham gia, xuất file CSV.
+```powershell
+cd client
+npm ci # first run only
+npm run dev
+```
+
+Open `http://localhost:3000`. Vite forwards `/api` and `/health` requests to the API on port `5000`; restart Vite after changing `vite.config.ts`. The API health endpoint is `http://localhost:5000/health`. Each teammate runs an API connected to the same Supabase database, or the team can deploy one shared API and set `VITE_API_BASE_URL` to that API.
+
+### Connect this API to the Supabase PostgreSQL schema
+
+The API connects to the supplied Supabase PostgreSQL schema using its database pooler URI. Keep the password only in this ignored local `.env` file or in the cloud provider's secret environment settings. From `server/`, run `npm run db:check`, then `npm run dev`; startup logs report `databaseMode: "supabase"` and `/health` includes the selected mode. Account profile fields, avatars, password changes, and reset tokens are persisted in the same PostgreSQL database used by the API.
+
+Rotate any previously shared database password in Supabase and update the local `.env` plus every deployed backend secret before sharing the project further; do not commit either connection URI.
+
+When the API first sees the supplied Supabase schema, it applies the tracked, transactional migrations in `server/migrations/`. They preserve existing profile, event, speaker, schedule, and registration rows and IDs; add API-owned credentials, notifications, and event attachments; and make `profiles` compatible with the app's existing bcrypt/JWT authentication. Credential hashes and notifications have row-level security enabled and are unavailable to Supabase's public API roles. Existing Supabase Auth password hashes are checked on the first API login and copied into the app credential table after successful verification. New accounts are created by the EventFlow API and do not create Supabase Auth users. The API uses application-level authorization over its direct PostgreSQL connection; Supabase client-side RLS policies are not the authorization layer for these API requests.
+
+The API seed command supports the Supabase schema and writes sample data only when run explicitly in development mode with `--confirm-seed`. If a Supabase Auth profile has no password hash (for example, an OAuth-only account), set a password for it through Supabase Auth first; then the API can verify and bridge that password at the first EventFlow sign-in.
+
+PostgreSQL stores app records, file metadata, and public object URLs. Supabase Storage stores uploaded bytes; its object metadata is also managed by Supabase in PostgreSQL. This shared cloud storage makes files available to every teammate and keeps them across deployments. New banners and attachments upload to the shared bucket when `STORAGE_DRIVER=supabase` is configured. The public bucket makes event banners and attached event materials available to visitors by URL; keep private or sensitive files out of it. Never put Storage keys in client variables.
+
+After filling the Storage settings in `server/.env`, verify the credentials, upload, and public URL before starting the API:
+
+```powershell
+npm run storage:check
+```
+
+### Configure Stripe paid bookings
+
+Paid bookings use Stripe Checkout. The API does not create a registration or reduce event capacity when the checkout session is created. The registration is created after a verified webhook or a direct Stripe status reconciliation confirms payment.
+
+1. Create or sign in to a Stripe account and open **Developers → API keys**. Copy the **Secret key** into `server/.env` as `STRIPE_SECRET_KEY`. Never put this value in `client/.env`.
+2. Set `CLIENT_URL=http://localhost:3000` for local development. For deployment, use the public frontend origin without a trailing slash.
+3. Start the API and client. In a separate terminal, install the Stripe CLI, sign in with `stripe login`, and forward webhook events:
+
+```powershell
+stripe listen --events checkout.session.completed --forward-to http://localhost:5000/api/payments/stripe/webhook
+```
+
+Copy the `whsec_...` value printed by the CLI into `STRIPE_WEBHOOK_SECRET` in `server/.env`, then restart the API. The CLI should remain running to test webhook delivery; direct status reconciliation also completes a paid local Checkout session if the webhook is unavailable.
+4. Create an event with a price greater than zero and complete Checkout using Stripe test cards. For example, `4242 4242 4242 4242`, any future expiry date, and any three-digit CVC. Do not use real card details in test mode.
+5. After payment, Stripe returns to `/payment/success`. The page checks the API until the payment becomes `paid`; if Stripe reports success but the page remains pending, check the API log and Stripe CLI webhook delivery log rather than paying again.
+
+The Stripe CLI is only a local-development forwarder. It is not required after deployment. For production, create a Stripe webhook endpoint in **Stripe Dashboard → Developers → Webhooks** at `https://<api-domain>/api/payments/stripe/webhook`, subscribe to `checkout.session.completed` and `checkout.session.expired`, and copy that endpoint's signing secret to the Render `STRIPE_WEBHOOK_SECRET` environment secret. Stripe then calls the Render API directly; no local terminal or `stripe listen` process is involved. Use separate Stripe test and live keys. A paid booking that cannot obtain seats at webhook time is marked failed and the API attempts a Stripe refund.
+
+The current integration redirects users to Stripe-hosted Checkout. The API requires `STRIPE_SECRET_KEY` for Checkout and reconciliation, plus `STRIPE_WEBHOOK_SECRET` for verified webhook delivery. A Stripe publishable key is not used by this flow and must not be substituted for the secret key.
+
+To verify SMTP credentials without sending an email, run:
+
+```powershell
+npm run email:check
+```
+
+To clear the shared development database before reseeding, use the explicit destructive command:
+
+```powershell
+$env:NODE_ENV="development"
+npm run db:reset -- --confirm-reset
+npm run dev
+npm run db:seed -- --confirm-seed
+```
+
+This removes EventFlow users, profiles, events, registrations, payment sessions, reset tokens, and notifications. It does not delete Supabase Auth identities or Storage objects.
+
+To copy existing local uploads and seeded data-URI banners into the shared bucket, keep those files in `server/uploads`, configure Storage first, then run from `server/`:
+
+```powershell
+npm run storage:migrate -- --confirm-storage-migration
+```
+
+This updates existing event banner and attachment URLs in PostgreSQL after uploading the file objects. It can be rerun safely; objects are written to the same keys. Local files are left in place until you choose to remove them. After migrating the earlier sample banners, future `npm run db:seed -- --confirm-seed` runs upload the seed banners directly to Supabase Storage.
+
+To run the API and client in containers while both use the shared Supabase database, first create `server/.env` as above, then run this from repository root:
+
+```powershell
+docker compose up --build
+```
+
+This starts the client at `http://localhost:3000` and API at `http://localhost:5000`; PostgreSQL remains hosted by Supabase.
+
+### Local connection troubleshooting
+
+- `DATABASE_URL is missing`: create `server/.env` from `server/.env.example`.
+- `ECONNREFUSED`: check that the network can reach the Supabase pooler host and that the copied URI uses port `5432` for Session pooler.
+- `XX000 (ENOTFOUND) tenant/user ... not found`: copy a fresh full URI from **Supabase Dashboard → Connect → Session pooler**. Do not guess or edit the `aws-<index>-<region>` host or `postgres.<project-ref>` username; the pooler index varies by project. Replace only the password placeholder.
+- `28P01`: the database password is rejected. Reset it in Supabase, percent-encode reserved characters in the URI, and update local/cloud environment settings.
+- `3D000`: the database name in `DATABASE_URL` does not exist.
+- API returns a 500: compare the response `requestId` with the API terminal log. Development responses include a safe error code/message; credentials are never logged.
+- Browser requests show `localhost:3000/api`: that is expected in Vite development after the proxy change; Vite forwards it to port `5000`. Restart `npm run dev` in `client` after changing the Vite config. In production, set build variable `VITE_API_BASE_URL` to the deployed API URL ending in `/api`.
+
+## API
+
+All application routes are under `/api`; `/health` checks database connectivity.
+
+- `POST /auth/register`, `POST /auth/login`, `GET/PATCH /auth/me`, `PATCH /auth/me/password`, `POST /auth/forgot-password`, `POST /auth/reset-password`
+- `POST /payments/stripe/webhook`, `GET /payments/:id`
+- `GET /events`, `GET /events/:id`, organizer `POST /events`, `PUT /events/:id`, `POST /events/:id/cancel`, `DELETE /events/:id` (permanent deletion only when there are no registrations)
+- `POST /uploads/avatar` and `DELETE /auth/me/avatar`
+- organizer `POST /uploads` with multipart form field `file` (JPG, PNG, WEBP, or AVIF; max 8 MB)
+- organizer `POST /uploads/attachments` with multipart form field `file` (PDF, DOCX, PPTX, XLSX, or ZIP; max 20 MB)
+- attendee `POST /events/:id/register`, `GET /registrations/my`, `GET /registrations/:id/qr`, `DELETE /registrations/:id`
+- organizer `GET /events/:id/registrations` (append `?format=csv` for CSV), `PATCH /registrations/:id/check-in`, `GET /organizer/stats`
+- `GET /notifications`, `PATCH /notifications/read-all`, `PATCH /notifications/:id/read`
+
+Protected routes require `Authorization: Bearer <token>`. Registration fields: `attendeeName`, `attendeeEmail`, `attendeePhone`, `ticketCount`, optional `notes`. Event write payload follows the client `EventItem` fields except generated `id`, `createdAt`, and organizer identity.
+
+## Cloud deployment
+
+Deploy `server/` as a Docker web service. Set `DATABASE_URL` to the exact Supabase Session pooler URI, `DATABASE_SSL=true`, `JWT_SECRET` (at least 32 random bytes), and `CORS_ORIGINS` (comma-separated exact frontend origins); optionally set `PORT`, `JWT_EXPIRES_IN`, and `DB_POOL_SIZE`. Set `STORAGE_DRIVER=supabase` and configure `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE=true`, and `S3_PUBLIC_BASE_URL` from Supabase Storage. For paid events, also set `CLIENT_URL`, `STRIPE_SECRET_KEY`, and `STRIPE_WEBHOOK_SECRET`. Do not enable wildcard CORS in production. The API applies versioned schema migrations on startup; Supabase owns and backs up PostgreSQL and Storage data. PostgreSQL stores event metadata and file URLs; object bytes live in the shared Supabase Storage bucket.
+
+Build/deploy `client/` as a static site or Docker service with build-time `VITE_API_BASE_URL=https://<api-domain>/api`. The API origin must be listed in backend `CORS_ORIGINS`. Static hosting must rewrite SPA paths to `/index.html`. Never place database URLs or JWT secrets in client variables.
+
+For Render, create a Docker Web Service with root directory `server`, Dockerfile path `Dockerfile`, and health check path `/health`. Set `NODE_ENV=production`, the Supabase database and storage variables, `CLIENT_URL`, and the frontend origin in `CORS_ORIGINS`. For email flows, also set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `EMAIL_FROM`. For paid events, set `STRIPE_SECRET_KEY` and the production Dashboard webhook secret in `STRIPE_WEBHOOK_SECRET`. Do not set `STRIPE_WEBHOOK_SECRET` to a local Stripe CLI secret after deployment.
+
+Deploy the client separately from `client/` using `npm ci && npm run build`, publish `dist`, and configure `VITE_API_BASE_URL=https://<api-domain>/api` at build time. Add the final static-site origin to `CORS_ORIGINS`. After both services are deployed, configure the Stripe Dashboard webhook using the Render API URL, verify `/health`, and complete one Stripe test-mode booking before switching to live keys.

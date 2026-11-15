@@ -12,16 +12,19 @@ import {
   ShieldCheck,
   Sparkles,
   Ticket,
+  Paperclip,
 } from 'lucide-react';
 import type { EventItem, Registration } from '../types';
 import { eventService } from '../services/api';
 import { formatDate, formatTime, formatPrice, getCategoryBadgeClass } from '../utils/formatters';
 import { BookingModal } from '../components/BookingModal';
 import { TicketModal } from '../components/TicketModal';
+import { useAuth } from '../context/AuthContext';
 
 export const EventDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [event, setEvent] = useState<EventItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -73,6 +76,7 @@ export const EventDetailPage: React.FC = () => {
   }
 
   const isSoldOut = event.availableSeats <= 0;
+  const isOwnEvent = user?.role === 'organizer' && event.organizerId === user.id;
   const seatPercentage = Math.round(((event.totalSeats - event.availableSeats) / event.totalSeats) * 100);
 
   return (
@@ -97,7 +101,7 @@ export const EventDetailPage: React.FC = () => {
       </div>
 
       {/* Hero Banner Header */}
-      <div className="relative rounded-3xl overflow-hidden shadow-lg border border-slate-200 bg-slate-900 aspect-[21/9] max-h-[460px]">
+      <div className="relative rounded-3xl overflow-hidden shadow-lg border border-slate-200 bg-slate-900 aspect-[21/9] max-h-[460px] w-full">
         <img
           src={event.bannerUrl}
           alt={event.title}
@@ -201,6 +205,15 @@ export const EventDetailPage: React.FC = () => {
             </div>
           </div>
 
+          {event.attachments && event.attachments.length > 0 && <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+            <h2 className="text-lg font-bold text-slate-900 border-b border-slate-100 pb-3">Event materials</h2>
+            <ul className="divide-y divide-slate-100">{event.attachments.map(file=><li key={file.key} className="flex items-center gap-3 py-3">
+              <Paperclip className="h-4 w-4 shrink-0 text-indigo-600" />
+              <a href={file.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-xs font-semibold text-indigo-700 hover:text-indigo-900">{file.name}</a>
+              <span className="text-[10px] text-slate-400">{(file.size/1024/1024).toFixed(1)} MB</span>
+            </li>)}</ul>
+          </div>}
+
           {/* Event Schedule Timeline */}
           {event.schedule && event.schedule.length > 0 && (
             <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm space-y-6">
@@ -234,11 +247,7 @@ export const EventDetailPage: React.FC = () => {
                     key={speaker.id}
                     className="flex items-center gap-3.5 p-3.5 rounded-2xl border border-slate-100 bg-slate-50/60"
                   >
-                    <img
-                      src={speaker.avatar}
-                      alt={speaker.name}
-                      className="w-12 h-12 rounded-xl object-cover border border-slate-200"
-                    />
+                    {speaker.avatar ? <img src={speaker.avatar} alt={speaker.name} className="w-12 h-12 rounded-xl object-cover border border-slate-200" /> : <div aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-indigo-100 text-sm font-bold text-indigo-700">{speaker.name.slice(0,1).toUpperCase()}</div>}
                     <div>
                       <h4 className="text-xs sm:text-sm font-bold text-slate-900">{speaker.name}</h4>
                       <p className="text-xs text-indigo-600 font-medium">{speaker.role}</p>
@@ -260,14 +269,11 @@ export const EventDetailPage: React.FC = () => {
                 <Video className="w-5 h-5 text-purple-600 shrink-0 mt-0.5" />
                 <div className="text-xs space-y-1">
                   <p className="font-bold text-purple-900">Virtual Stream Event</p>
-                  <p className="text-purple-700">
-                    Live stream link and access credentials will be delivered to your ticket confirmation immediately
-                    after registration.
-                  </p>
+                  <p className="text-purple-700">Open the meeting link below to join. The organizer can provide private credentials to registered attendees.</p>
                   {event.onlineLink && (
-                    <p className="font-mono text-purple-600 text-[11px] pt-1">
-                      Stream Room: {event.onlineLink}
-                    </p>
+                    <a href={event.onlineLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 pt-1 font-semibold text-purple-700 underline decoration-purple-300 underline-offset-2 hover:text-purple-900">
+                      <Video className="h-3.5 w-3.5" />Open meeting room
+                    </a>
                   )}
                 </div>
               </div>
@@ -277,9 +283,7 @@ export const EventDetailPage: React.FC = () => {
                 <div className="text-xs space-y-1">
                   <p className="font-bold text-slate-900">{event.venueName || 'Main Convention Hall'}</p>
                   <p className="text-slate-600">{event.address || 'Address provided upon registration'}</p>
-                  <p className="text-[11px] text-slate-400 pt-1">
-                    Free parking available on site. Please present your digital ticket QR code at Reception.
-                  </p>
+                  <p className="text-[11px] text-slate-400 pt-1">Show your digital ticket QR code at check-in.</p>
                 </div>
               </div>
             )}
@@ -318,16 +322,16 @@ export const EventDetailPage: React.FC = () => {
             </div>
 
             <button
-              onClick={() => setIsBookingOpen(true)}
-              disabled={isSoldOut}
+              onClick={() => isOwnEvent ? undefined : user ? setIsBookingOpen(true) : navigate(`/login?next=${encodeURIComponent(`/events/${event.id}`)}`)}
+              disabled={isSoldOut || isOwnEvent}
               className={`w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-bold shadow-lg transition-all flex items-center justify-center gap-2 ${
-                isSoldOut
+                isSoldOut || isOwnEvent
                   ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
                   : 'bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white shadow-indigo-200 hover:shadow-indigo-300'
               }`}
             >
               <Ticket className="w-4 h-4" />
-              {isSoldOut ? 'Sold Out' : event.ticketPrice === 0 ? 'Register for Free' : 'Book Tickets Now'}
+              {isSoldOut ? 'Sold Out' : isOwnEvent ? 'You host this event' : event.ticketPrice === 0 ? 'Register for Free' : 'Book Tickets Now'}
             </button>
 
             <div className="pt-4 border-t border-slate-100 space-y-2 text-xs text-slate-500">

@@ -1,24 +1,28 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+﻿import React, { useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Calendar, User, Mail, Lock, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import type { UserRole } from '../types';
+import { getApiErrorMessage } from '../services/api';
 
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { register } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('attendee');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    await register(name, email, role);
-    setLoading(false);
-    navigate(role === 'organizer' ? '/organizer' : '/');
+    setError('');
+    try { await register(name, email, password, role); const next=searchParams.get('next');navigate(next?.startsWith('/')&&!next.startsWith('//')?next:(role === 'organizer' ? '/organizer' : '/'),{replace:true}); }
+    catch (err) { setError(getApiErrorMessage(err,'Unable to create account')); }
+    finally { setLoading(false); }
   };
 
   return (
@@ -33,6 +37,7 @@ export const RegisterPage: React.FC = () => {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {error && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
             <div className="relative">
@@ -70,9 +75,10 @@ export const RegisterPage: React.FC = () => {
               <input
                 type="password"
                 required
+                minLength={8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 6 characters"
+                placeholder="At least 8 characters"
                 className="w-full pl-10 pr-4 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
@@ -90,7 +96,7 @@ export const RegisterPage: React.FC = () => {
                     : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                 }`}
               >
-                🎟️ Event Attendee
+                Attendee
               </button>
               <button
                 type="button"
@@ -101,7 +107,7 @@ export const RegisterPage: React.FC = () => {
                     : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                 }`}
               >
-                💼 Event Organizer
+                Organizer
               </button>
             </div>
           </div>
@@ -118,7 +124,7 @@ export const RegisterPage: React.FC = () => {
 
         <div className="text-center text-xs text-slate-500">
           Already registered?{' '}
-          <Link to="/login" className="text-indigo-600 font-semibold hover:underline">
+          <Link to={searchParams.get('next')?`/login?next=${encodeURIComponent(searchParams.get('next')!)}`:'/login'} className="text-indigo-600 font-semibold hover:underline">
             Sign in here
           </Link>
         </div>

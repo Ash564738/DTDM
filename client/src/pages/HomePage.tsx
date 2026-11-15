@@ -104,16 +104,16 @@ export const HomePage: React.FC = () => {
 
           <div className="pt-8 grid grid-cols-2 md:grid-cols-4 gap-6 max-w-4xl mx-auto border-t border-white/10 text-center">
             <div>
-              <div className="text-2xl sm:text-3xl font-extrabold text-white">150+</div>
-              <div className="text-xs text-slate-400 mt-1">Live Events Hosted</div>
+              <div className="text-2xl sm:text-3xl font-extrabold text-white">Browse</div>
+              <div className="text-xs text-slate-400 mt-1">Events by category</div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-extrabold text-white">12,500+</div>
-              <div className="text-xs text-slate-400 mt-1">Tickets Issued</div>
+              <div className="text-2xl sm:text-3xl font-extrabold text-white">Book</div>
+              <div className="text-xs text-slate-400 mt-1">Reserve tickets online</div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-extrabold text-white">99.9%</div>
-              <div className="text-xs text-slate-400 mt-1">Cloud Availability</div>
+              <div className="text-2xl sm:text-3xl font-extrabold text-white">Manage</div>
+              <div className="text-xs text-slate-400 mt-1">Organizer tools</div>
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-extrabold text-white">Docker</div>
