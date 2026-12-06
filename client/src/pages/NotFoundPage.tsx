@@ -4,7 +4,7 @@ import { CalendarX, Home } from 'lucide-react';
 
 export const NotFoundPage: React.FC = () => {
   return (
-    <div className="min-h-[70vh] flex items-center justify-center px-4 py-16 text-center">
+    <div className="page-centered text-center">
       <div className="max-w-md space-y-5">
         <div className="w-16 h-16 rounded-3xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
           <CalendarX className="w-8 h-8" />

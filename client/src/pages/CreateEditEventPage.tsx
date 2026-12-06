@@ -1,10 +1,28 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Save, Loader2, UploadCloud, Paperclip, X, FileText, Plus, Trash2, Palette } from 'lucide-react';
 import type { EventAttachment, EventCategory, LocationType, ScheduleItem, Speaker } from '../types';
 import { eventService, getApiErrorMessage } from '../services/api';
 
 function toTimeInput(value:string){const match=value.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);if(!match)return value.match(/^\d{2}:\d{2}$/)?value:'';let hour=Number(match[1])%12;if(match[3].toUpperCase()==='PM')hour+=12;return `${String(hour).padStart(2,'0')}:${match[2]}`;}
+function toLocalDateTimeInput(value: Date) { return new Date(value.getTime() - value.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); }
+function getDefaultEventDates() {
+  const start = new Date();
+  start.setDate(start.getDate() + 7);
+  start.setHours(9, 0, 0, 0);
+  const end = new Date(start);
+  end.setHours(17, 0, 0, 0);
+  return { start: toLocalDateTimeInput(start), end: toLocalDateTimeInput(end) };
+}
+function escapeSvgText(value: string) { return value.replace(/[<>&"']/g, char => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[char]!); }
+function personalizeBanner(url: string, title: string, category: string) {
+  if (!url.startsWith('data:image/svg+xml')) return url;
+  const comma = url.indexOf(',');
+  let svg = decodeURIComponent(url.slice(comma + 1));
+  svg = svg.replace(/(<text\b[^>]*>)[\s\S]*?(<\/text>)/, (_, open, close) => `${open}${escapeSvgText(title.trim() || 'Event title')}${close}`);
+  svg = svg.replace(/(<text\b[^>]*>)[\s\S]*?(<\/text>)/, (_, open, close) => `${open}${escapeSvgText(category)}${close}`);
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
 const bannerTemplates = [
   { name: 'Indigo Focus', value: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500"><defs><linearGradient id="g" x2="1"><stop stop-color="#312e81"/><stop offset="1" stop-color="#6366f1"/></linearGradient></defs><rect width="1200" height="500" fill="url(#g)"/><circle cx="1000" cy="80" r="220" fill="white" opacity=".14"/><text x="70" y="270" fill="white" font-family="Arial" font-size="56" font-weight="700">Your Event</text><text x="72" y="330" fill="white" opacity=".8" font-family="Arial" font-size="24">EventFlow</text></svg>') },
   { name: 'Emerald Workshop', value: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500"><rect width="1200" height="500" fill="#047857"/><circle cx="1040" cy="100" r="230" fill="#6ee7b7" opacity=".35"/><text x="70" y="270" fill="white" font-family="Arial" font-size="56" font-weight="700">Workshop</text><text x="72" y="330" fill="white" opacity=".8" font-family="Arial" font-size="24">Learn · Connect · Grow</text></svg>') },
@@ -22,10 +40,12 @@ export const CreateEditEventPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const isEditing = Boolean(id);
+  const [defaultDates] = useState(getDefaultEventDates);
 
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(isEditing);
   const [formError, setFormError] = useState('');
+  const [eventLoadError, setEventLoadError] = useState('');
   const [uploadingBanner, setUploadingBanner] = useState(false);
   const [uploadingAttachments, setUploadingAttachments] = useState(false);
   const [attachments, setAttachments] = useState<EventAttachment[]>([]);
@@ -37,45 +57,56 @@ export const CreateEditEventPage: React.FC = () => {
   const [shortDescription, setShortDescription] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<EventCategory>('Technology');
-  const [bannerUrl, setBannerUrl] = useState(bannerTemplates[0].value);
+  const [bannerUrl, setBannerUrl] = useState('');
   const [locationType, setLocationType] = useState<LocationType>('venue');
   const [venueName, setVenueName] = useState('');
   const [address, setAddress] = useState('');
   const [onlineLink, setOnlineLink] = useState('');
-  const [startDate, setStartDate] = useState('2026-11-25T09:00');
-  const [endDate, setEndDate] = useState('2026-11-25T17:00');
+  const [startDate, setStartDate] = useState(defaultDates.start);
+  const [endDate, setEndDate] = useState(defaultDates.end);
   const [ticketPrice, setTicketPrice] = useState<number>(0);
   const [totalSeats, setTotalSeats] = useState<number>(100);
-  const [status, setStatus] = useState<'published' | 'draft'>('published');
-  const [tagsInput, setTagsInput] = useState('Tech, Docker, Cloud');
+  const [status, setStatus] = useState<'published' | 'draft'>('draft');
+  const [tagsInput, setTagsInput] = useState('');
 
-  useEffect(() => {
-    if (isEditing && id) {
-      eventService.getEventById(id).then((event) => {
-        if (event) {
-          setTitle(event.title);
-          setShortDescription(event.shortDescription);
-          setDescription(event.description);
-          setCategory(event.category);
-          setBannerUrl(event.bannerUrl);
-          setAttachments(event.attachments || []);
-          setLocationType(event.locationType);
-          setVenueName(event.venueName || '');
-          setAddress(event.address || '');
-          setOnlineLink(event.onlineLink || '');
-          setStartDate(event.startDate.substring(0, 16));
-          setEndDate(event.endDate.substring(0, 16));
-          setTicketPrice(event.ticketPrice);
-          setTotalSeats(event.totalSeats);
-          setStatus(event.status === 'draft' ? 'draft' : 'published');
-          setTagsInput(event.tags.join(', '));
-          setSpeakers((event.speakers || []).map(speaker => ({id:speaker.id||crypto.randomUUID(),name:speaker.name||'',role:speaker.role||'',company:speaker.company||'',avatar:speaker.avatar||''})));
-          setScheduleItems((event.schedule || []).map(item => ({time:toTimeInput(item.time||''),title:item.title||'',description:item.description||''})));
-        }
-        setInitialLoading(false);
-      }).catch(error => { setFormError(getApiErrorMessage(error, 'Could not load this event.')); setInitialLoading(false); });
+  const loadEvent = useCallback(async () => {
+    if (!isEditing || !id) return;
+    setInitialLoading(true);
+    setEventLoadError('');
+    try {
+      const event = await eventService.getEventById(id);
+      if (!event) {
+        setEventLoadError('This event could not be found or you do not have permission to edit it.');
+        return;
+      }
+      setTitle(event.title);
+      setShortDescription(event.shortDescription);
+      setDescription(event.description);
+      setCategory(event.category);
+      setBannerUrl(event.bannerUrl);
+      setAttachments(event.attachments || []);
+      setLocationType(event.locationType);
+      setVenueName(event.venueName || '');
+      setAddress(event.address || '');
+      setOnlineLink(event.onlineLink || '');
+      setStartDate(event.startDate.substring(0, 16));
+      setEndDate(event.endDate.substring(0, 16));
+      setTicketPrice(event.ticketPrice);
+      setTotalSeats(event.totalSeats);
+      setStatus(event.status === 'draft' ? 'draft' : 'published');
+      setTagsInput(event.tags.join(', '));
+      setSpeakers((event.speakers || []).map(speaker => ({id:speaker.id||crypto.randomUUID(),name:speaker.name||'',role:speaker.role||'',company:speaker.company||'',avatar:speaker.avatar||''})));
+      setScheduleItems((event.schedule || []).map(item => ({time:toTimeInput(item.time||''),title:item.title||'',description:item.description||''})));
+    } catch (error) {
+      setEventLoadError(getApiErrorMessage(error, 'Could not load this event.'));
+    } finally {
+      setInitialLoading(false);
     }
   }, [id, isEditing]);
+
+  useEffect(() => {
+    void loadEvent();
+  }, [loadEvent]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,7 +125,7 @@ export const CreateEditEventPage: React.FC = () => {
       shortDescription,
       description,
       category,
-      bannerUrl,
+      bannerUrl: bannerUrl ? personalizeBanner(bannerUrl, title, category) : undefined,
       locationType,
       venueName: locationType === 'venue' ? venueName : undefined,
       address: locationType === 'venue' ? address : undefined,
@@ -128,15 +159,30 @@ export const CreateEditEventPage: React.FC = () => {
 
   if (initialLoading) {
     return (
-      <div className="max-w-4xl mx-auto py-16 text-center">
+      <div className="page-shell page-shell--wide text-center">
         <Loader2 className="w-8 h-8 animate-spin mx-auto text-indigo-600 mb-2" />
         <p className="text-xs text-slate-500">Loading event data...</p>
       </div>
     );
   }
 
+  if (isEditing && eventLoadError) {
+    return (
+      <div className="page-shell page-shell--wide">
+        <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center">
+          <h1 className="text-xl font-bold text-slate-900">Unable to load event</h1>
+          <p className="mt-2 text-sm text-rose-700">{eventLoadError}</p>
+          <div className="mt-4 flex justify-center gap-3">
+            <button type="button" onClick={() => void loadEvent()} className="rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-indigo-700">Try again</button>
+            <Link to="/organizer" className="rounded-xl border border-slate-300 px-5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-white">Back to dashboard</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="page-shell page-shell--wide space-y-8">
       {/* Top Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -247,16 +293,18 @@ export const CreateEditEventPage: React.FC = () => {
             }} />
           </label>
           <div className="space-y-2">
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-700"><Palette className="h-4 w-4 text-indigo-600" /> Or choose a ready-made banner</div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {bannerTemplates.map(template => <button type="button" key={template.name} onClick={() => setBannerUrl(template.value)} className={`overflow-hidden rounded-xl border-2 text-left ${bannerUrl === template.value ? 'border-indigo-600' : 'border-slate-200'}`}><img src={template.value} alt="" className="aspect-[21/9] w-full object-cover" /><span className="block px-2 py-1.5 text-[11px] font-semibold text-slate-700">{template.name}</span></button>)}
-            </div>
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-700"><Palette className="h-4 w-4 text-indigo-600" /> Or choose a banner style</div>
+            {title.trim() ? (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {bannerTemplates.map(template => <button type="button" key={template.name} onClick={() => setBannerUrl(template.value)} className={`overflow-hidden rounded-lg border text-left ${bannerUrl === template.value ? 'border-indigo-600 ring-1 ring-indigo-600' : 'border-slate-200'}`}><img src={personalizeBanner(template.value, title, category)} alt="" className="aspect-[21/9] w-full object-cover" /><span className="block px-2 py-1.5 text-[11px] font-medium text-slate-700">{template.name}</span></button>)}
+              </div>
+            ) : <p className="text-[11px] text-slate-500">Enter an event title to preview banner styles.</p>}
           </div>
-          {bannerUrl && <p className="text-[11px] text-emerald-700">Banner selected. You can replace it at any time.</p>}
+          {!bannerUrl && <p className="text-[11px] text-slate-500">If you skip this, a banner will be generated from the event title and category.</p>}
 
           {bannerUrl && (
             <div className="aspect-[21/9] max-h-48 rounded-2xl overflow-hidden border border-slate-200 mt-2 w-full">
-              <img src={bannerUrl} alt="Preview" className="w-full h-full object-cover" />
+              <img src={personalizeBanner(bannerUrl, title, category)} alt="Event banner preview" className="w-full h-full object-cover" />
             </div>
           )}
         </div>
@@ -471,7 +519,7 @@ export const CreateEditEventPage: React.FC = () => {
             ) : (
               <>
                 <Save className="w-4 h-4" />
-                {isEditing ? 'Update Event' : 'Publish Event'}
+                {isEditing ? 'Save changes' : status === 'draft' ? 'Save draft' : 'Publish event'}
               </>
             )}
           </button>

@@ -15,7 +15,7 @@ import {
   Paperclip,
 } from 'lucide-react';
 import type { EventItem, Registration } from '../types';
-import { eventService } from '../services/api';
+import { eventService, getApiErrorMessage } from '../services/api';
 import { formatDate, formatTime, formatPrice, getCategoryBadgeClass } from '../utils/formatters';
 import { BookingModal } from '../components/BookingModal';
 import { TicketModal } from '../components/TicketModal';
@@ -27,6 +27,7 @@ export const EventDetailPage: React.FC = () => {
   const { user } = useAuth();
   const [event, setEvent] = useState<EventItem | null>(null);
   const [loading, setLoading] = useState(true);
+  const [pageError, setPageError] = useState('');
   const [copied, setCopied] = useState(false);
 
   // Booking Modals
@@ -36,9 +37,15 @@ export const EventDetailPage: React.FC = () => {
   const fetchEvent = async () => {
     if (!id) return;
     setLoading(true);
-    const data = await eventService.getEventById(id);
-    setEvent(data);
-    setLoading(false);
+    setPageError('');
+    try {
+      setEvent(await eventService.getEventById(id));
+    } catch (error) {
+      setEvent(null);
+      setPageError(getApiErrorMessage(error, 'Could not load this event.'));
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -53,16 +60,30 @@ export const EventDetailPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-16 text-center">
+      <div className="page-shell page-shell--wide text-center">
         <div className="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
         <p className="text-xs text-slate-500">Loading event details...</p>
       </div>
     );
   }
 
+  if (!event && pageError) {
+    return (
+      <div className="page-shell page-shell--wide space-y-4">
+        <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center">
+          <h2 className="text-xl font-bold text-slate-900">Unable to load event</h2>
+          <p className="mt-2 text-sm text-rose-700">{pageError}</p>
+          <button type="button" onClick={() => void fetchEvent()} className="mt-4 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-indigo-700">
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!event) {
     return (
-      <div className="max-w-md mx-auto my-20 p-8 bg-white rounded-3xl border border-slate-200 text-center space-y-4 shadow-sm">
+      <div className="page-shell page-shell--wide bg-white rounded-2xl border border-slate-200 text-center space-y-4 shadow-sm">
         <h2 className="text-xl font-bold text-slate-900">Event Not Found</h2>
         <p className="text-xs text-slate-500">The event you are looking for does not exist or has been removed.</p>
         <Link
@@ -80,7 +101,7 @@ export const EventDetailPage: React.FC = () => {
   const seatPercentage = Math.round(((event.totalSeats - event.availableSeats) / event.totalSeats) * 100);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="page-shell page-shell--wide space-y-8">
       {/* Top Breadcrumb & Back */}
       <div className="flex items-center justify-between">
         <button

@@ -24,7 +24,7 @@ export const ProfilePage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+    <div className="page-shell page-shell--wide space-y-8">
       <div>
         <p className="text-xs font-bold uppercase tracking-wider text-indigo-600">Account</p>
         <h1 className="text-3xl font-extrabold text-slate-900">Profile settings</h1>

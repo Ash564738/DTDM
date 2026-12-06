@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Search,
@@ -18,16 +18,25 @@ import { TicketModal } from '../components/TicketModal';
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
   const [events, setEvents] = useState<EventItem[]>([]);
+  const [eventsError, setEventsError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedEventForBooking, setSelectedEventForBooking] = useState<EventItem | null>(null);
   const [confirmedRegistration, setConfirmedRegistration] = useState<Registration | null>(null);
 
-  useEffect(() => {
-    eventService.getEvents().then((data) => {
-      setEvents(data.filter((e) => e.status === 'published'));
-    });
+  const loadEvents = useCallback(async () => {
+    setEventsError('');
+    try {
+      const data = await eventService.getEvents();
+      setEvents(data.filter((event) => event.status === 'published'));
+    } catch {
+      setEventsError('Events could not be loaded. Please try again.');
+    }
   }, []);
+
+  useEffect(() => {
+    void loadEvents();
+  }, [loadEvents]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,19 +71,19 @@ export const HomePage: React.FC = () => {
         <div className="relative max-w-5xl mx-auto text-center space-y-8">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-xs font-medium text-indigo-200">
             <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            <span>Next-Generation Cloud Event Management System</span>
+            <span>Cloud-based Event Management</span>
           </div>
 
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight">
-            Discover, Host & Connect at <br />
+            Discover, host, and connect at <br />
             <span className="bg-gradient-to-r from-indigo-300 via-purple-300 to-pink-300 bg-clip-text text-transparent">
-              World-Class Events
+              Events that matter
             </span>
           </h1>
 
           <p className="max-w-2xl mx-auto text-base sm:text-lg text-slate-300 leading-relaxed font-normal">
-            Effortlessly discover tech summits, music festivals, coding bootcamps, and professional workshops. Instant
-            e-ticket generation, live seat tracking, and seamless cloud scalability.
+            Find published events, reserve tickets, and manage attendee check-in. EventFlow keeps shared event and
+            registration data in cloud-hosted PostgreSQL and stores event media in cloud object storage.
           </p>
 
           <div className="max-w-3xl mx-auto">
@@ -116,22 +125,22 @@ export const HomePage: React.FC = () => {
               <div className="text-xs text-slate-400 mt-1">Organizer tools</div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-extrabold text-white">Docker</div>
-              <div className="text-xs text-slate-400 mt-1">Render Ready</div>
+              <div className="text-2xl sm:text-3xl font-extrabold text-white">Supabase</div>
+              <div className="text-xs text-slate-400 mt-1">Shared cloud data</div>
             </div>
           </div>
         </div>
       </section>
 
       {/* Featured & Filtered Events Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="page-shell page-shell--wide">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <div className="flex items-center gap-2 text-indigo-600 text-xs font-bold uppercase tracking-wider mb-1">
               <Calendar className="w-4 h-4" />
               <span>Upcoming Experiences</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">Featured Events Near You</h2>
+            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">Featured Events</h2>
           </div>
           <Link
             to="/events"
@@ -160,6 +169,10 @@ export const HomePage: React.FC = () => {
         </div>
 
         {/* Events Grid */}
+        {eventsError && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <span>{eventsError}</span>
+          <button type="button" onClick={() => void loadEvents()} className="font-semibold underline underline-offset-2">Try again</button>
+        </div>}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredEvents.slice(0, 6).map((event) => (
             <EventCard
@@ -170,7 +183,7 @@ export const HomePage: React.FC = () => {
           ))}
         </div>
 
-        {filteredEvents.length === 0 && (
+        {filteredEvents.length === 0 && !eventsError && (
           <div className="text-center py-12 bg-white rounded-2xl border border-slate-200">
             <p className="text-slate-500 text-sm">No events found in this category.</p>
           </div>
@@ -181,9 +194,9 @@ export const HomePage: React.FC = () => {
       <section className="bg-slate-100/70 py-16 border-y border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-12">
-            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">Engineered for Reliability</h2>
+            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">Tools for Discovering and Hosting Events</h2>
             <p className="mt-3 text-xs sm:text-sm text-slate-500">
-              Everything needed to discover, register, and organize community gatherings, workshops, and enterprise summits.
+              Browse events, book tickets, and manage attendees with data shared through the cloud-hosted application.
             </p>
           </div>
 
@@ -192,9 +205,9 @@ export const HomePage: React.FC = () => {
               <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
                 <Zap className="w-5 h-5" />
               </div>
-              <h3 className="font-bold text-base text-slate-900">Real-time Seat Allocation</h3>
+              <h3 className="font-bold text-base text-slate-900">Transactional Seat Allocation</h3>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Live inventory tracking prevents double-booking. Transparent seat capacity counters update synchronously.
+                Ticket reservations update event capacity in a database transaction to prevent competing bookings from exceeding available seats.
               </p>
             </div>
 
@@ -202,9 +215,9 @@ export const HomePage: React.FC = () => {
               <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
                 <Award className="w-5 h-5" />
               </div>
-              <h3 className="font-bold text-base text-slate-900">Instant QR E-Tickets</h3>
+              <h3 className="font-bold text-base text-slate-900">Digital Tickets and Check-in</h3>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Automated e-ticket generation with unique ticket codes and printable QR passes for swift on-site entry.
+                Confirmed registrations include unique ticket codes and QR passes that organizers can verify at event check-in.
               </p>
             </div>
 
@@ -212,9 +225,9 @@ export const HomePage: React.FC = () => {
               <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
                 <Globe className="w-5 h-5" />
               </div>
-              <h3 className="font-bold text-base text-slate-900">Cloud & Docker Ready</h3>
+              <h3 className="font-bold text-base text-slate-900">Cloud-hosted Data</h3>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Containerized with multi-stage Docker build, preconfigured for high-availability Render cloud deployment.
+                Event data is stored in Supabase PostgreSQL and uploaded media in Supabase object storage; the application is deployed on Render.
               </p>
             </div>
           </div>
@@ -222,7 +235,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* Host CTA Banner */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="page-shell page-shell--wide !py-0">
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-700 via-indigo-600 to-purple-600 text-white p-8 sm:p-12 shadow-xl">
           <div className="relative z-10 max-w-2xl space-y-4">
             <span className="text-xs font-semibold tracking-wider uppercase text-indigo-200">For Organizers</span>
@@ -257,7 +270,7 @@ export const HomePage: React.FC = () => {
         onSuccess={(reg) => {
           setSelectedEventForBooking(null);
           setConfirmedRegistration(reg);
-          eventService.getEvents().then((data) => setEvents(data.filter((e) => e.status === 'published')));
+          void loadEvents();
         }}
       />
 

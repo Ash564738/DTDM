@@ -38,7 +38,7 @@ cd server
 npm run db:seed -- --confirm-seed
 ```
 
-This idempotently creates 1 organizer, 2 attendees, 5 upcoming events, 3 sample registrations, and attendee notifications. It generates five distinct SVG banner artworks stored directly with the seeded event records, so banners show for all teammates without local upload files, public image links, or Storage credentials. The five seeded events all belong to `EventFlow Sample Organizer` (`seed-organizer@eventflow.local`). The attendee and guest accounts own their tickets; registrations are never attached to an unrelated organizer. Credentials for all three are `ChangeMe123!`:
+This idempotently creates 1 organizer, 2 attendees, 5 upcoming events, 3 sample registrations, and attendee notifications. It generates five distinct SVG banners and uploads them to configured object storage; without object storage, the seed records contain data-URI images. The five seeded events all belong to `EventFlow Sample Organizer` (`seed-organizer@eventflow.local`). The attendee and guest accounts own their tickets; registrations are never attached to an unrelated organizer. Credentials for all three are `ChangeMe123!`:
 
 | Account | Email | Role | Password |
 | --- | --- | --- | --- |
@@ -68,7 +68,7 @@ When the API first sees the supplied Supabase schema, it applies the tracked, tr
 
 The API seed command supports the Supabase schema and writes sample data only when run explicitly in development mode with `--confirm-seed`. If a Supabase Auth profile has no password hash (for example, an OAuth-only account), set a password for it through Supabase Auth first; then the API can verify and bridge that password at the first EventFlow sign-in.
 
-PostgreSQL stores app records, file metadata, and public object URLs. Supabase Storage stores uploaded bytes; its object metadata is also managed by Supabase in PostgreSQL. This shared cloud storage makes files available to every teammate and keeps them across deployments. New banners and attachments upload to the shared bucket when `STORAGE_DRIVER=supabase` is configured. The public bucket makes event banners and attached event materials available to visitors by URL; keep private or sensitive files out of it. Never put Storage keys in client variables.
+PostgreSQL stores app records, file metadata, and public object URLs. Supabase Storage stores uploaded bytes; its object metadata is also managed by Supabase in PostgreSQL. This shared cloud storage makes files available to every teammate and keeps them across deployments. Uploaded banners, avatars, and attachments use the shared bucket when `STORAGE_DRIVER=supabase` is configured. Ready-made and fallback banners are generated SVG data URIs stored with the event record. The public bucket makes uploaded event banners and attached event materials available to visitors by URL; keep private or sensitive files out of it. Never put Storage keys in client variables.
 
 After filling the Storage settings in `server/.env`, verify the credentials, upload, and public URL before starting the API:
 
@@ -82,17 +82,17 @@ Paid bookings use Stripe Checkout. The API does not create a registration or red
 
 1. Create or sign in to a Stripe account and open **Developers → API keys**. Copy the **Secret key** into `server/.env` as `STRIPE_SECRET_KEY`. Never put this value in `client/.env`.
 2. Set `CLIENT_URL=http://localhost:3000` for local development. For deployment, use the public frontend origin without a trailing slash.
-3. Start the API and client. In a separate terminal, install the Stripe CLI, sign in with `stripe login`, and forward webhook events:
+3. Start the API and client. In a separate terminal, install the Stripe CLI, sign in with `stripe login`, and forward the events used by the API:
 
 ```powershell
-stripe listen --events checkout.session.completed --forward-to http://localhost:5000/api/payments/stripe/webhook
+stripe listen --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed --forward-to http://localhost:5000/api/payments/stripe/webhook
 ```
 
-Copy the `whsec_...` value printed by the CLI into `STRIPE_WEBHOOK_SECRET` in `server/.env`, then restart the API. The CLI should remain running to test webhook delivery; direct status reconciliation also completes a paid local Checkout session if the webhook is unavailable.
+Copy the `whsec_...` value printed by the CLI into `STRIPE_WEBHOOK_SECRET` in `server/.env`, then restart the API. The CLI should remain running to test webhook delivery; direct status reconciliation also completes a paid local Checkout session if the webhook is unavailable. Delayed payment methods are finalized only when Stripe reports the session as paid.
 4. Create an event with a price greater than zero and complete Checkout using Stripe test cards. For example, `4242 4242 4242 4242`, any future expiry date, and any three-digit CVC. Do not use real card details in test mode.
 5. After payment, Stripe returns to `/payment/success`. The page checks the API until the payment becomes `paid`; if Stripe reports success but the page remains pending, check the API log and Stripe CLI webhook delivery log rather than paying again.
 
-The Stripe CLI is only a local-development forwarder. It is not required after deployment. For production, create a Stripe webhook endpoint in **Stripe Dashboard → Developers → Webhooks** at `https://<api-domain>/api/payments/stripe/webhook`, subscribe to `checkout.session.completed` and `checkout.session.expired`, and copy that endpoint's signing secret to the Render `STRIPE_WEBHOOK_SECRET` environment secret. Stripe then calls the Render API directly; no local terminal or `stripe listen` process is involved. Use separate Stripe test and live keys. A paid booking that cannot obtain seats at webhook time is marked failed and the API attempts a Stripe refund.
+The Stripe CLI is only a local-development forwarder. It is not required after deployment. The current Render API is `https://dtdm-ky3s.onrender.com`; configure the Stripe Dashboard endpoint as `https://dtdm-ky3s.onrender.com/api/payments/stripe/webhook` and subscribe to `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, and `checkout.session.async_payment_failed`. Copy the endpoint's signing secret to the Render API service as `STRIPE_WEBHOOK_SECRET`. Stripe then calls the API directly; no local terminal or `stripe listen` process is involved. Use separate Stripe test and live keys. A paid booking that cannot obtain seats at webhook time is marked failed and the API attempts a Stripe refund.
 
 The current integration redirects users to Stripe-hosted Checkout. The API requires `STRIPE_SECRET_KEY` for Checkout and reconciliation, plus `STRIPE_WEBHOOK_SECRET` for verified webhook delivery. A Stripe publishable key is not used by this flow and must not be substituted for the secret key.
 
@@ -155,12 +155,16 @@ All application routes are under `/api`; `/health` checks database connectivity.
 
 Protected routes require `Authorization: Bearer <token>`. Registration fields: `attendeeName`, `attendeeEmail`, `attendeePhone`, `ticketCount`, optional `notes`. Event write payload follows the client `EventItem` fields except generated `id`, `createdAt`, and organizer identity.
 
+## Tests
+
+Run the focused API tests with `cd server; npm test`. The current Node.js test covers Stripe Checkout paid-status gating. Validate the client with `cd client; npm run build` and `npm run lint`; the project does not yet have a comprehensive automated regression or browser end-to-end suite.
+
 ## Cloud deployment
 
-Deploy `server/` as a Docker web service. Set `DATABASE_URL` to the exact Supabase Session pooler URI, `DATABASE_SSL=true`, `JWT_SECRET` (at least 32 random bytes), and `CORS_ORIGINS` (comma-separated exact frontend origins); optionally set `PORT`, `JWT_EXPIRES_IN`, and `DB_POOL_SIZE`. Set `STORAGE_DRIVER=supabase` and configure `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE=true`, and `S3_PUBLIC_BASE_URL` from Supabase Storage. For paid events, also set `CLIENT_URL`, `STRIPE_SECRET_KEY`, and `STRIPE_WEBHOOK_SECRET`. Do not enable wildcard CORS in production. The API applies versioned schema migrations on startup; Supabase owns and backs up PostgreSQL and Storage data. PostgreSQL stores event metadata and file URLs; object bytes live in the shared Supabase Storage bucket.
+The application is currently deployed on Render. The frontend is `https://dtdm-1-2z61.onrender.com` and the API is `https://dtdm-ky3s.onrender.com`; the API base used by the client is `https://dtdm-ky3s.onrender.com/api`. The API health check reports the configured Supabase database and storage modes. Keep these origins in sync with the Render service settings if either service URL changes.
 
-Build/deploy `client/` as a static site or Docker service with build-time `VITE_API_BASE_URL=https://<api-domain>/api`. The API origin must be listed in backend `CORS_ORIGINS`. Static hosting must rewrite SPA paths to `/index.html`. Never place database URLs or JWT secrets in client variables.
+To reproduce the deployment, run `server/` as a Docker web service with `/health` as the health-check path. Set `NODE_ENV=production`, the Supabase Session Pooler `DATABASE_URL`, `DATABASE_SSL=true`, a random `JWT_SECRET` of at least 32 bytes, `CLIENT_URL=https://dtdm-1-2z61.onrender.com`, and `CORS_ORIGINS=https://dtdm-1-2z61.onrender.com`. Set `STORAGE_DRIVER=supabase` and the S3-compatible Supabase Storage variables listed above. For email, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `EMAIL_FROM`. For paid events, configure the Stripe test or live secret key and the signing secret for the deployed webhook endpoint. Never reuse a local Stripe CLI webhook secret in Render.
 
-For Render, create a Docker Web Service with root directory `server`, Dockerfile path `Dockerfile`, and health check path `/health`. Set `NODE_ENV=production`, the Supabase database and storage variables, `CLIENT_URL`, and the frontend origin in `CORS_ORIGINS`. For email flows, also set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `EMAIL_FROM`. For paid events, set `STRIPE_SECRET_KEY` and the production Dashboard webhook secret in `STRIPE_WEBHOOK_SECRET`. Do not set `STRIPE_WEBHOOK_SECRET` to a local Stripe CLI secret after deployment.
+Deploy `client/` as a Render Static Site with root `client`, build command `npm ci && npm run build`, publish directory `dist`, and build variable `VITE_API_BASE_URL=https://dtdm-ky3s.onrender.com/api`. Configure the static site to rewrite unknown routes to `/index.html`. Never place database URLs, storage keys, Stripe secrets, SMTP passwords, or JWT secrets in client variables.
 
-Deploy the client separately from `client/` using `npm ci && npm run build`, publish `dist`, and configure `VITE_API_BASE_URL=https://<api-domain>/api` at build time. Add the final static-site origin to `CORS_ORIGINS`. After both services are deployed, configure the Stripe Dashboard webhook using the Render API URL, verify `/health`, and complete one Stripe test-mode booking before switching to live keys.
+After a configuration change, verify the Render API health endpoint and public events endpoint, then test authenticated event creation, SMTP delivery, and a Stripe test-mode booking using authorized test accounts. The health endpoint confirms database connectivity but does not confirm email delivery or a successful Stripe transaction. Do not use real card details for test-mode verification.

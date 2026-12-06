@@ -11,7 +11,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { DashboardStats, EventItem } from '../types';
-import { eventService } from '../services/api';
+import { eventService, getApiErrorMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { formatDate, formatPrice, getCategoryBadgeClass } from '../utils/formatters';
 
@@ -20,17 +20,26 @@ export const OrganizerDashboardPage: React.FC = () => {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [events, setEvents] = useState<EventItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [pageError, setPageError] = useState('');
 
   const loadData = async () => {
     if (!user) return;
     setLoading(true);
-    const [statsData, eventsData] = await Promise.all([
-      eventService.getDashboardStats(user.id),
-      eventService.getEvents({ mine: true }),
-    ]);
-    setStats(statsData);
-    setEvents(eventsData);
-    setLoading(false);
+    setPageError('');
+    try {
+      const [statsData, eventsData] = await Promise.all([
+        eventService.getDashboardStats(user.id),
+        eventService.getEvents({ mine: true }),
+      ]);
+      setStats(statsData);
+      setEvents(eventsData);
+    } catch (error) {
+      setStats(null);
+      setEvents([]);
+      setPageError(getApiErrorMessage(error, 'Could not load organizer data.'));
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -39,26 +48,38 @@ export const OrganizerDashboardPage: React.FC = () => {
 
   const handleCancel = async (event: EventItem) => {
     if (window.confirm(`Cancel event "${event.title}"? Existing bookings will be cancelled and attendees will be notified.`)) {
-      await eventService.cancelEvent(event.id);
-      loadData();
+      try {
+        await eventService.cancelEvent(event.id);
+        await loadData();
+      } catch (error) {
+        setPageError(getApiErrorMessage(error, 'Could not cancel this event.'));
+      }
     }
   };
 
   const handleDelete = async (event: EventItem) => {
     if (window.confirm(`Permanently delete event "${event.title}"? This cannot be undone.`)) {
-      await eventService.deleteEvent(event.id);
-      loadData();
+      try {
+        await eventService.deleteEvent(event.id);
+        await loadData();
+      } catch (error) {
+        setPageError(getApiErrorMessage(error, 'Could not delete this event.'));
+      }
     }
   };
 
   const handleToggleStatus = async (event: EventItem) => {
     const newStatus = event.status === 'published' ? 'draft' : 'published';
-    await eventService.updateEvent(event.id, { status: newStatus });
-    loadData();
+    try {
+      await eventService.updateEvent(event.id, { status: newStatus });
+      await loadData();
+    } catch (error) {
+      setPageError(getApiErrorMessage(error, 'Could not update this event.'));
+    }
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
+    <div className="page-shell page-shell--wide space-y-8">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -67,7 +88,7 @@ export const OrganizerDashboardPage: React.FC = () => {
           </span>
           <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Management Dashboard</h1>
           <p className="mt-1 text-xs sm:text-sm text-slate-500">
-            Monitor ticketing sales, track live attendee attendance, and manage event schedules.
+            Review ticket sales, check-in status, and manage event schedules.
           </p>
         </div>
 
@@ -82,12 +103,17 @@ export const OrganizerDashboardPage: React.FC = () => {
         </div>
       </div>
 
+      {pageError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <span>{pageError}</span>
+        <button type="button" onClick={() => void loadData()} className="font-semibold underline underline-offset-2">Try again</button>
+      </div>}
+
       {/* KPI Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-xs text-slate-400 font-medium">Total Hosted Events</span>
-            <div className="text-2xl font-extrabold text-slate-900 mt-1">{stats?.totalEvents ?? 0}</div>
+            <div className="text-2xl font-extrabold text-slate-900 mt-1">{stats?.totalEvents ?? '—'}</div>
             <span className="text-[11px] text-emerald-600 font-medium mt-1 inline-block">All categories</span>
           </div>
           <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
@@ -98,7 +124,7 @@ export const OrganizerDashboardPage: React.FC = () => {
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-xs text-slate-400 font-medium">Active / Published</span>
-            <div className="text-2xl font-extrabold text-indigo-600 mt-1">{stats?.activeEvents ?? 0}</div>
+            <div className="text-2xl font-extrabold text-indigo-600 mt-1">{stats?.activeEvents ?? '—'}</div>
             <span className="text-[11px] text-indigo-500 font-medium mt-1 inline-block">Currently live</span>
           </div>
           <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
@@ -109,7 +135,7 @@ export const OrganizerDashboardPage: React.FC = () => {
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-xs text-slate-400 font-medium">Total Attendees</span>
-            <div className="text-2xl font-extrabold text-slate-900 mt-1">{stats?.totalRegistrations ?? 0}</div>
+            <div className="text-2xl font-extrabold text-slate-900 mt-1">{stats?.totalRegistrations ?? '—'}</div>
             <span className="text-[11px] text-purple-600 font-medium mt-1 inline-block">Tickets confirmed</span>
           </div>
           <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
@@ -121,7 +147,7 @@ export const OrganizerDashboardPage: React.FC = () => {
           <div>
             <span className="text-xs text-slate-400 font-medium">Booking Value</span>
             <div className="text-2xl font-extrabold text-emerald-600 mt-1">
-              {formatPrice(stats?.totalRevenue ?? 0)}
+              {stats ? formatPrice(stats.totalRevenue) : '—'}
             </div>
             <span className="text-[11px] text-emerald-500 font-medium mt-1 inline-block">Confirmed ticket orders</span>
           </div>
@@ -139,12 +165,14 @@ export const OrganizerDashboardPage: React.FC = () => {
             <p className="text-xs text-slate-400">View and update events created under your organizer account.</p>
           </div>
           <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-3 py-1 rounded-full">
-            {events.length} Total
+            {loading || pageError ? '—' : events.length} Total
           </span>
         </div>
 
         {loading ? (
           <div className="p-8 text-center text-xs text-slate-500">Loading your events...</div>
+        ) : pageError ? (
+          <div className="p-8 text-center text-xs text-slate-500">Event data is unavailable. Try loading it again above.</div>
         ) : events.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">

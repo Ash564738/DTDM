@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, Filter, RotateCcw } from 'lucide-react';
 import type { EventItem, Registration } from '../types';
-import { eventService } from '../services/api';
+import { eventService, getApiErrorMessage } from '../services/api';
 import { EventCard } from '../components/EventCard';
 import { BookingModal } from '../components/BookingModal';
 import { TicketModal } from '../components/TicketModal';
@@ -14,6 +14,7 @@ export const EventsPage: React.FC = () => {
   const { user } = useAuth();
   const [events, setEvents] = useState<EventItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [pageError, setPageError] = useState('');
 
   // Filters state
   const [search, setSearch] = useState(searchParams.get('search') || '');
@@ -28,10 +29,12 @@ export const EventsPage: React.FC = () => {
 
   const fetchEvents = () => {
     setLoading(true);
+    setPageError('');
     eventService.getEvents().then((data) => {
       setEvents(data.filter((e) => e.status === 'published'));
-      setLoading(false);
-    });
+    }).catch((error) => {
+      setPageError(getApiErrorMessage(error, 'Could not load events.'));
+    }).finally(() => setLoading(false));
   };
 
   useEffect(() => {
@@ -83,7 +86,7 @@ export const EventsPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="page-shell page-shell--wide space-y-8">
       {/* Page Title & Search Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
@@ -105,6 +108,11 @@ export const EventsPage: React.FC = () => {
           />
         </div>
       </div>
+
+      {pageError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <span>{pageError}</span>
+        <button type="button" onClick={fetchEvents} className="font-semibold underline underline-offset-2">Try again</button>
+      </div>}
 
       {/* Filter and Control Bar */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-4">
@@ -181,7 +189,7 @@ export const EventsPage: React.FC = () => {
       {/* Results Count */}
       <div className="flex items-center justify-between text-xs text-slate-500 px-1">
         <span>
-          Showing <strong className="text-slate-900">{filteredEvents.length}</strong> events
+          {pageError ? 'Event results are unavailable.' : <>Showing <strong className="text-slate-900">{filteredEvents.length}</strong> events</>}
         </span>
       </div>
 
@@ -192,7 +200,7 @@ export const EventsPage: React.FC = () => {
             <div key={i} className="h-80 bg-slate-200 animate-pulse rounded-2xl" />
           ))}
         </div>
-      ) : filteredEvents.length > 0 ? (
+      ) : pageError ? null : filteredEvents.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredEvents.map((event) => (
             <EventCard

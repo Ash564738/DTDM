@@ -5,3 +5,42 @@
     @apply bg-slate-50 text-slate-900 antialiased min-h-screen font-sans;
   }
 }
+
+.page-shell {
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding: 2.5rem 1rem;
+}
+
+.page-shell--wide {
+  max-width: 80rem;
+}
+
+.page-shell--medium {
+  max-width: 64rem;
+}
+
+.page-shell--narrow {
+  max-width: 48rem;
+}
+
+.page-centered {
+  display: flex;
+  min-height: 65vh;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+}
+
+@media (min-width: 640px) {
+  .page-shell {
+    padding-inline: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .page-shell {
+    padding-inline: 2rem;
+  }
+}

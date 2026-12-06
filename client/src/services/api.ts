@@ -16,7 +16,7 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
   }
   return error instanceof Error ? error.message : fallback;
 }
-export type EventWrite = Omit<EventItem, 'id' | 'createdAt' | 'organizerId' | 'organizerName' | 'organizerEmail' | 'availableSeats' | 'slug'> & { slug?: string };
+export type EventWrite = Omit<EventItem, 'id' | 'createdAt' | 'organizerId' | 'organizerName' | 'organizerEmail' | 'availableSeats' | 'slug' | 'bannerUrl'> & { slug?: string; bannerUrl?: string };
 export const authService = {
   async login(email: string, password: string): Promise<{user:User; token:string}> { return (await apiClient.post('/auth/login',{email,password})).data; },
   async register(name:string,email:string,password:string,role:UserRole):Promise<{user:User;token:string}> { return (await apiClient.post('/auth/register',{name,email,password,role})).data; },

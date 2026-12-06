@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Ticket, Calendar, MapPin, Eye, ArrowRight } from 'lucide-react';
 import type { Registration } from '../types';
-import { eventService } from '../services/api';
+import { eventService, getApiErrorMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { formatDate, formatPrice } from '../utils/formatters';
 import { TicketModal } from '../components/TicketModal';
@@ -11,37 +11,46 @@ export const MyTicketsPage: React.FC = () => {
   const { user } = useAuth();
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [loading, setLoading] = useState(true);
+  const [pageError, setPageError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [selectedTicket, setSelectedTicket] = useState<Registration | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
 
-  const fetchTickets = () => {
+  const fetchTickets = useCallback(async () => {
     if (!user) return;
     setLoading(true);
-    eventService.getMyRegistrations(user.id).then((data) => {
-      setRegistrations(data);
+    setPageError('');
+    try {
+      setRegistrations(await eventService.getMyRegistrations(user.id));
+    } catch (error) {
+      setPageError(getApiErrorMessage(error, 'Could not load your tickets.'));
+    } finally {
       setLoading(false);
-    });
-  };
+    }
+  }, [user]);
 
   useEffect(() => {
-    fetchTickets();
-  }, [user]);
+    void fetchTickets();
+  }, [fetchTickets]);
 
   const handleCancelTicket = async (regId: string) => {
     if (!window.confirm('Are you sure you want to cancel this ticket registration? Your seats will be released.')) {
       return;
     }
     setCancellingId(regId);
+    setActionError('');
     try {
       await eventService.cancelRegistration(regId);
-      fetchTickets();
+      await fetchTickets();
+    } catch (error) {
+      setActionError(getApiErrorMessage(error, 'Could not cancel this ticket.'));
     } finally {
       setCancellingId(null);
     }
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="page-shell page-shell--wide space-y-8">
       {/* Header */}
       <div>
         <div className="flex items-center gap-2 text-xs font-bold text-indigo-600 uppercase tracking-wider mb-1">
@@ -54,13 +63,19 @@ export const MyTicketsPage: React.FC = () => {
         </p>
       </div>
 
+      {pageError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <span>{pageError}</span>
+        <button type="button" onClick={() => void fetchTickets()} className="font-semibold underline underline-offset-2">Try again</button>
+      </div>}
+      {actionError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{actionError}</p>}
+
       {loading ? (
         <div className="space-y-4">
           {[1, 2].map((i) => (
             <div key={i} className="h-32 bg-slate-200 animate-pulse rounded-2xl" />
           ))}
         </div>
-      ) : registrations.length > 0 ? (
+      ) : pageError ? null : registrations.length > 0 ? (
         <div className="space-y-4">
           {registrations.map((reg) => {
             const isCancelled = reg.status === 'cancelled';

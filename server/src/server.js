@@ -17,6 +17,7 @@ import Stripe from 'stripe';
 import { createStorage } from './storage.js';
 import { fileTypeFromBuffer } from 'file-type';
 import { z } from 'zod';
+import { isStripeSessionPaid } from './stripe-payment.js';
 
 const { Pool } = pg;
 let databaseMode = 'eventflow';
@@ -27,15 +28,19 @@ for (const key of required) {
     process.exit(1);
   }
 }
-let databaseAddress;
+let databaseUrl;
 try {
-  const databaseUrl = new URL(process.env.DATABASE_URL);
+  databaseUrl = new URL(process.env.DATABASE_URL);
   if (!['postgres:', 'postgresql:'].includes(databaseUrl.protocol)) throw new Error('Unsupported protocol');
-  databaseAddress = `${databaseUrl.hostname}:${databaseUrl.port || 5432}/${databaseUrl.pathname.slice(1)}`;
 } catch {
   console.error('[startup] DATABASE_URL is not a valid PostgreSQL URL. Expected postgres://user:password@host:5432/database.');
   process.exit(1);
 }
+if (!databaseUrl.hostname.endsWith('.supabase.co') && !databaseUrl.hostname.endsWith('.pooler.supabase.com')) {
+  console.error('[startup] DATABASE_URL must point to the shared Supabase PostgreSQL instance; local or non-Supabase databases are not supported.');
+  process.exit(1);
+}
+const databaseAddress = `${databaseUrl.hostname}:${databaseUrl.port || 5432}/${databaseUrl.pathname.slice(1)}`;
 if (process.env.NODE_ENV === 'production' && process.env.JWT_SECRET.length < 32) {
   console.error('[startup] JWT_SECRET must contain at least 32 characters in production.');
   process.exit(1);
@@ -88,7 +93,7 @@ app.post('/api/payments/stripe/webhook', express.raw({ type: 'application/json' 
  if(event.type==='checkout.session.completed'||event.type==='checkout.session.async_payment_succeeded'){
   const session=event.data.object;
   const paymentId=session.metadata?.paymentId;
-  if(paymentId)await completeStripePayment(paymentId,session.id);
+  if(paymentId&&isStripeSessionPaid(session))await completeStripePayment(paymentId,session.id);
  }else if(event.type==='checkout.session.expired'){
   const session=event.data.object;
   await pool.query("UPDATE payment_sessions SET status='expired' WHERE stripe_session_id=$1 AND status='pending'",[session.id]);
