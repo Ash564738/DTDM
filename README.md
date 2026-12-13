@@ -102,7 +102,7 @@ To verify SMTP credentials without sending an email, run:
 npm run email:check
 ```
 
-`email:check` verifies SMTP only; it does not test the Resend API. On Render Free web services, use Resend with `RESEND_API_KEY` and an `EMAIL_FROM` address verified by Resend. The API sends through Resend over HTTPS. SMTP is an alternative only on hosts that permit outbound SMTP connections.
+`email:check` verifies SMTP only; it does not test the Resend API. Set `EMAIL_PROVIDER=smtp` for local development or hosts that permit SMTP. Render Free web services block outbound SMTP ports, so use `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, and an `EMAIL_FROM` address accepted by Resend there.
 
 To clear the shared development database before reseeding, use the explicit destructive command:
 
