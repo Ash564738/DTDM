@@ -8,7 +8,7 @@ export const ForgotPasswordPage: React.FC = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   return <div className="page-centered">
-    <form className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 space-y-5" onSubmit={async event => { event.preventDefault(); setLoading(true); setError(''); try { await authService.requestPasswordReset(email); setMessage('If an account exists for this email, reset instructions have been sent.'); } catch (err) { setError(getApiErrorMessage(err, 'Unable to request a password reset.')); } finally { setLoading(false); } }}>
+    <form className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 space-y-5" onSubmit={async event => { event.preventDefault(); setLoading(true); setError(''); try { await authService.requestPasswordReset(email); setMessage('If an account exists for this email, reset instructions will be sent shortly. Check your inbox and spam folder.'); } catch (err) { setError(getApiErrorMessage(err, 'Unable to request a password reset.')); } finally { setLoading(false); } }}>
       <h1 className="text-2xl font-extrabold text-slate-900">Reset password</h1>
       <p className="text-sm text-slate-500">Enter your account email and we will send a secure reset link.</p>{(message || error) && 
       <p role="alert" className={`rounded-xl px-3 py-2 text-xs ${error ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>{error || message}</p>}
