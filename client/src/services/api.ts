@@ -25,7 +25,7 @@ export const authService = {
   async changePassword(currentPassword:string,newPassword:string):Promise<void> { await apiClient.patch('/auth/me/password',{currentPassword,newPassword}); },
   async uploadAvatar(file:File):Promise<User> { const form=new FormData();form.append('file',file);await apiClient.post('/uploads/avatar',form,{headers:{'Content-Type':'multipart/form-data'}});return this.me(); },
   async removeAvatar():Promise<void> { await apiClient.delete('/auth/me/avatar'); },
-  async requestPasswordReset(email:string):Promise<void> { await apiClient.post('/auth/forgot-password',{email}); },
+  async requestPasswordReset(email: string): Promise<void> { await apiClient.post('/auth/forgot-password',{email},{timeout:35000}); },
   async resetPassword(token:string,newPassword:string):Promise<void> { await apiClient.post('/auth/reset-password',{token,newPassword}); },
 };
 export const notificationService = {
