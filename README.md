@@ -102,7 +102,7 @@ To verify SMTP credentials without sending an email, run:
 npm run email:check
 ```
 
-`email:check` verifies SMTP only; it does not test the Resend API. Set `EMAIL_PROVIDER=smtp` for local development or hosts that permit SMTP. Render Free web services block outbound SMTP ports, so use `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, and an `EMAIL_FROM` address accepted by Resend there.
+`email:check` verifies SMTP credentials without sending an email. Email delivery uses SMTP configured with `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `EMAIL_FROM`. Render Free web services block outbound SMTP ports 25, 465, and 587; this SMTP-only implementation therefore requires local execution or a hosting plan/provider that permits outbound SMTP.
 
 To clear the shared development database before reseeding, use the explicit destructive command:
 
@@ -165,7 +165,7 @@ Run the focused API tests with `cd server; npm test`. The current Node.js test c
 
 The application is currently deployed on Render. The frontend is `https://dtdm-1-2z61.onrender.com` and the API is `https://dtdm-ky3s.onrender.com`; the API base used by the client is `https://dtdm-ky3s.onrender.com/api`. The API health check reports the configured Supabase database and storage modes. Keep these origins in sync with the Render service settings if either service URL changes.
 
-To reproduce the deployment, run `server/` as a Docker web service with `/health` as the health-check path. Set `NODE_ENV=production`, the Supabase Session Pooler `DATABASE_URL`, `DATABASE_SSL=true`, a random `JWT_SECRET` of at least 32 bytes, `CLIENT_URL=https://dtdm-1-2z61.onrender.com`, and `CORS_ORIGINS=https://dtdm-1-2z61.onrender.com`. Set `STORAGE_DRIVER=supabase` and the S3-compatible Supabase Storage variables listed above. For email on Render Free, configure `RESEND_API_KEY` and `EMAIL_FROM` using a sender address verified by Resend. Alternatively, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `EMAIL_FROM` on a host that allows outbound SMTP. For paid events, configure the Stripe test or live secret key and the signing secret for the deployed webhook endpoint. Never reuse a local Stripe CLI webhook secret in Render.
+To reproduce the deployment, run `server/` as a Docker web service with `/health` as the health-check path. Set `NODE_ENV=production`, the Supabase Session Pooler `DATABASE_URL`, `DATABASE_SSL=true`, a random `JWT_SECRET` of at least 32 bytes, `CLIENT_URL=https://dtdm-1-2z61.onrender.com`, and `CORS_ORIGINS=https://dtdm-1-2z61.onrender.com`. Set `STORAGE_DRIVER=supabase` and the S3-compatible Supabase Storage variables listed above. For email, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `EMAIL_FROM` on a host that permits outbound SMTP connections. Render Free web services block outbound SMTP ports, so password-reset and transactional email require local execution or a hosting plan/provider that permits SMTP. For paid events, configure the Stripe test or live secret key and the signing secret for the deployed webhook endpoint. Never reuse a local Stripe CLI webhook secret in Render.
 
 Deploy `client/` as a Render Static Site with root `client`, build command `npm ci && npm run build`, publish directory `dist`, and build variable `VITE_API_BASE_URL=https://dtdm-ky3s.onrender.com/api`. Configure the static site to rewrite unknown routes to `/index.html`. Never place database URLs, storage keys, Stripe secrets, SMTP passwords, or JWT secrets in client variables.
 

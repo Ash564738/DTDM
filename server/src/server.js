@@ -61,23 +61,11 @@ if (process.env.NODE_ENV === 'production') {
   process.exit(1);
  }
 }
-const resendApiKey=process.env.RESEND_API_KEY;
-const emailProvider=process.env.EMAIL_PROVIDER||(resendApiKey?'resend':'smtp');
-if(!['smtp','resend'].includes(emailProvider)){console.error('[startup] EMAIL_PROVIDER must be smtp or resend.');process.exit(1);}
-const mailTransport = emailProvider==='smtp'&&process.env.SMTP_HOST ? nodemailer.createTransport({host:process.env.SMTP_HOST,port:Number(process.env.SMTP_PORT||587),secure:process.env.SMTP_SECURE==='true',auth:process.env.SMTP_USER?{user:process.env.SMTP_USER,pass:process.env.SMTP_PASSWORD}:undefined,connectionTimeout:8000,greetingTimeout:8000,socketTimeout:12000}) : null;
+const mailTransport = process.env.SMTP_HOST ? nodemailer.createTransport({host:process.env.SMTP_HOST,port:Number(process.env.SMTP_PORT||587),secure:process.env.SMTP_SECURE==='true',auth:process.env.SMTP_USER?{user:process.env.SMTP_USER,pass:process.env.SMTP_PASSWORD}:undefined,connectionTimeout:8000,greetingTimeout:8000,socketTimeout:12000}) : null;
 const mailFrom = process.env.EMAIL_FROM || process.env.SMTP_USER;
-const emailConfigured=Boolean(mailFrom&&(emailProvider==='resend'?resendApiKey:mailTransport));
+const emailConfigured=Boolean(mailFrom&&mailTransport);
 async function sendEmail({to,subject,text,html}){
- if(!emailConfigured){console.warn(JSON.stringify({level:'warn',component:'email',message:'Email delivery is not configured; email was not sent',to,subject,provider:emailProvider}));return false;}
- if(emailProvider==='resend'){
-  const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${resendApiKey}`,'Content-Type':'application/json'},body:JSON.stringify({from:mailFrom,to:[to],subject,text,html}),signal:AbortSignal.timeout(10000)});
-  if(!response.ok){
-   let detail='';
-   try{const body=await response.json();detail=typeof body.message==='string'?body.message:'';}catch{}
-   throw new Error(`Resend API rejected email (HTTP ${response.status})${detail?`: ${detail}`:''}`);
-  }
-  return true;
- }
+ if(!emailConfigured){console.warn(JSON.stringify({level:'warn',component:'email',message:'SMTP email delivery is not configured; email was not sent',to,subject}));return false;}
  await mailTransport.sendMail({from:mailFrom,to,subject,text,html});
  return true;
 }
@@ -305,8 +293,8 @@ app.post('/api/auth/forgot-password',authLimiter,asyncRoute(async(req,res)=>{
   try{
    await sendEmail({to:account.email,subject:'Reset your EventFlow password',text:`Hello ${account.name}, use this link within 30 minutes to reset your password: ${link}`,html:`<p>Hello ${account.name},</p><p><a href="${link}">Reset your EventFlow password</a>. This link expires in 30 minutes.</p>`});
    await pool.query('UPDATE password_reset_tokens SET used_at=now() WHERE user_id=$1 AND token_hash<>$2 AND used_at IS NULL',[account.id,hash]);
-   console.info(JSON.stringify({level:'info',component:'email',message:'Password reset email accepted by provider',provider:emailProvider,requestId:req.requestId}));
-  }catch(error){await pool.query('UPDATE password_reset_tokens SET used_at=now() WHERE token_hash=$1',[hash]);console.error(JSON.stringify({level:'error',component:'email',message:'Unable to send password reset email',provider:emailProvider,requestId:req.requestId,error:error.message}));}
+   console.info(JSON.stringify({level:'info',component:'email',message:'Password reset email accepted by SMTP server',provider:'smtp',requestId:req.requestId}));
+  }catch(error){await pool.query('UPDATE password_reset_tokens SET used_at=now() WHERE token_hash=$1',[hash]);console.error(JSON.stringify({level:'error',component:'email',message:'Unable to send password reset email',provider:'smtp',requestId:req.requestId,error:error.message}));}
  }
  res.status(202).json({message:'If an account exists for this email, reset instructions have been requested. Check your inbox and spam folder.'});
 }));
